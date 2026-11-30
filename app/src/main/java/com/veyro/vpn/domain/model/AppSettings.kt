@@ -1,0 +1,118 @@
+package com.veyro.vpn.domain.model
+
+import com.veyro.vpn.BuildConfig
+
+enum class PingMethod {
+    TCP,
+    ICMP,
+    GET,
+    HEAD
+}
+
+enum class HttpPingMode {
+    DEFAULT,
+    DOUBLE,
+    KEEPALIVE
+}
+
+enum class PerAppMode {
+    BYPASS_SELECTED,
+    PROXY_SELECTED
+}
+
+enum class AppThemeMode {
+    SYSTEM,
+    LIGHT,
+    DARK,
+    AMOLED
+}
+
+enum class AppAccentColor(val swatchHex: Long) {
+    ESPRESSO(0xFF8C5349),
+    CORAL(0xFFD96459),
+    AMBER(0xFFDDA152),
+    OLIVE(0xFFD7CA5A),
+    EMERALD(0xFF56D887),
+    OCEAN(0xFF66ACEF),
+    DYNAMIC(0xFF9095A0)
+}
+
+enum class AppFontStyle {
+    GOOGLE,
+    SAN_FRANCISCO,
+    SYSTEM
+}
+
+enum class AppBlurMode(val radiusDp: Int, val surfaceAlpha: Float) {
+    OFF(0, 1.0f),
+    SUBTLE(10, 0.86f),
+    GLASS(18, 0.72f),
+    STRONG(28, 0.58f)
+}
+
+enum class BalancerStrategy(val xrayType: String) {
+    LEAST_PING("leastPing"),
+    LEAST_LOAD("leastLoad"),
+    ROUND_ROBIN("roundRobin"),
+    RANDOM("random");
+
+    companion object {
+        fun fromXray(value: String?): BalancerStrategy =
+            entries.firstOrNull { it.xrayType.equals(value, ignoreCase = true) } ?: LEAST_PING
+    }
+}
+
+enum class AppLanguage(
+    val code: String,
+    val nativeLabel: String,
+    val isRtl: Boolean
+) {
+    EN("en", "English", false),
+    RU("ru", "Русский", false),
+    ZH("zh", "中文", false),
+    FA("fa", "فارسی", true),
+    AR("ar", "العربية", true);
+
+    companion object {
+        fun fromCode(code: String?): AppLanguage =
+            entries.firstOrNull { it.code.equals(code, ignoreCase = true) } ?: RU
+    }
+}
+
+fun defaultAppAccentColor(): AppAccentColor =
+    if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S) {
+        AppAccentColor.DYNAMIC
+    } else {
+        AppAccentColor.OCEAN
+    }
+
+enum class DnsProvider(
+    val displayName: String,
+    val primaryIp: String,
+    val secondaryIp: String,
+    val xrayDns: String
+) {
+    CLOUDFLARE("Cloudflare", "1.1.1.1", "1.0.0.1", "1.1.1.1:53"),
+    GOOGLE("Google", "8.8.8.8", "8.8.4.4", "8.8.8.8:53"),
+    YANDEX("Yandex DNS", "77.88.8.8", "77.88.8.1", "77.88.8.8:53")
+}
+
+data class AppSettings(
+    val pingMethod: PingMethod = PingMethod.TCP,
+    val httpPingMode: HttpPingMode = HttpPingMode.DEFAULT,
+    val pingTimeoutMs: Int = 3000,
+    val pingTestUrl: String = "https://www.gstatic.com/generate_204",
+    val tunEnabled: Boolean = true,
+    val dnsProvider: DnsProvider = DnsProvider.CLOUDFLARE,
+    val bypassRuTraffic: Boolean = false,
+    val bypassCnTraffic: Boolean = false,
+    val perAppMode: PerAppMode = PerAppMode.BYPASS_SELECTED,
+    val selectedAppPackages: Set<String> = emptySet(),
+    val language: AppLanguage = AppLanguage.RU,
+    val themeMode: AppThemeMode = AppThemeMode.SYSTEM,
+    val accentColor: AppAccentColor = defaultAppAccentColor(),
+    val fontStyle: AppFontStyle = AppFontStyle.GOOGLE,
+    val blurMode: AppBlurMode = AppBlurMode.GLASS,
+    val userAgent: String = "veyro-android/${BuildConfig.VERSION_NAME}",
+    val hwid: String = ""
+)

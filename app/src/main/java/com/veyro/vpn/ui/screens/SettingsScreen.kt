@@ -1,0 +1,2830 @@
+package com.veyro.vpn.ui.screens
+
+import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.automirrored.rounded.ArrowForward
+import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
+import androidx.compose.material.icons.automirrored.rounded.Send
+import androidx.compose.material.icons.rounded.Apps
+import androidx.compose.material.icons.rounded.ArrowDownward
+import androidx.compose.material.icons.rounded.ArrowUpward
+import androidx.compose.material.icons.rounded.AutoAwesome
+import androidx.compose.material.icons.rounded.BarChart
+import androidx.compose.material.icons.rounded.Block
+import androidx.compose.material.icons.rounded.BlurLinear
+import androidx.compose.material.icons.rounded.BlurOff
+import androidx.compose.material.icons.rounded.BlurOn
+import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.Contrast
+import androidx.compose.material.icons.rounded.DarkMode
+import androidx.compose.material.icons.rounded.DeleteOutline
+import androidx.compose.material.icons.rounded.Info
+import androidx.compose.material.icons.rounded.Language
+import androidx.compose.material.icons.rounded.NetworkCheck
+import androidx.compose.material.icons.rounded.Palette
+import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.Public
+import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material.icons.rounded.SimCard
+import androidx.compose.material.icons.rounded.Speed
+import androidx.compose.material.icons.rounded.Stop
+import androidx.compose.material.icons.rounded.SwapHoriz
+import androidx.compose.material.icons.rounded.Tune
+import androidx.compose.material.icons.rounded.VpnLock
+import androidx.compose.material.icons.rounded.WbSunny
+import androidx.compose.material.icons.rounded.Wifi
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.RadioButton
+import androidx.compose.material3.Slider
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.veyro.vpn.BuildConfig
+import com.veyro.vpn.domain.model.AppAccentColor
+import com.veyro.vpn.domain.model.AppBlurMode
+import com.veyro.vpn.domain.model.AppFontStyle
+import com.veyro.vpn.domain.model.AppLanguage
+import com.veyro.vpn.domain.model.AppThemeMode
+import com.veyro.vpn.domain.model.HttpPingMode
+import com.veyro.vpn.domain.model.PerAppMode
+import com.veyro.vpn.domain.model.PingMethod
+import com.veyro.vpn.domain.model.SpeedTestHistoryEntry
+import com.veyro.vpn.domain.model.VpnStatus
+import com.veyro.vpn.ui.InstalledAppInfo
+import com.veyro.vpn.ui.MainUiState
+import com.veyro.vpn.ui.components.ScallopedCookieShape
+import com.veyro.vpn.ui.components.TwemojiIcon
+import com.veyro.vpn.ui.i18n.LocalStrings
+import com.veyro.vpn.util.TrafficFormatter
+import com.veyro.vpn.xray.SpeedTestPhase
+import com.veyro.vpn.xray.SpeedTestState
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+import kotlin.math.PI
+import kotlin.math.cos
+import kotlin.math.roundToInt
+import kotlin.math.sin
+
+private enum class SettingsPage {
+    ROOT,
+    THEME,
+    LANGUAGE,
+    STATS,
+    PING,
+    SPEEDTEST,
+    XRAY,
+    ABOUT,
+    APPS
+}
+
+@Composable
+fun SettingsScreen(
+    uiState: MainUiState,
+    onSetPingMethod: (PingMethod) -> Unit,
+    onSetHttpPingMode: (HttpPingMode) -> Unit,
+    onSetPingTimeoutMs: (Int) -> Unit,
+    onSetPingTestUrl: (String) -> Unit,
+    onSetTunEnabled: (Boolean) -> Unit,
+    onSetDnsProvider: (com.veyro.vpn.domain.model.DnsProvider) -> Unit,
+    onSetBypassRuTraffic: (Boolean) -> Unit,
+    onSetBypassCnTraffic: (Boolean) -> Unit,
+    onSetPerAppMode: (PerAppMode) -> Unit,
+    onOpenAppsPicker: () -> Unit,
+    onToggleAppPackage: (String) -> Unit,
+    onSetLanguage: (AppLanguage) -> Unit,
+    onSetThemeMode: (AppThemeMode) -> Unit,
+    onSetAccentColor: (AppAccentColor) -> Unit,
+    onSetFontStyle: (AppFontStyle) -> Unit,
+    onSetBlurMode: (AppBlurMode) -> Unit,
+    onSetUserAgent: (String) -> Unit,
+    onOpenUrl: (String) -> Unit,
+    onResetTraffic: () -> Unit,
+    onStartSpeedTest: () -> Unit = {},
+    onStopSpeedTest: () -> Unit = {},
+    onRefreshSpeedTestProvider: () -> Unit = {},
+    onClearSpeedTestHistory: () -> Unit = {},
+    onFullScreenSubpageChanged: (Boolean) -> Unit = {},
+    modifier: Modifier = Modifier
+) {
+    var currentPage by rememberSaveable { mutableStateOf(SettingsPage.ROOT) }
+
+    LaunchedEffect(currentPage) {
+        onFullScreenSubpageChanged(currentPage == SettingsPage.APPS)
+    }
+    DisposableEffect(Unit) {
+        onDispose { onFullScreenSubpageChanged(false) }
+    }
+
+    BackHandler(enabled = currentPage != SettingsPage.ROOT) {
+        currentPage = if (currentPage == SettingsPage.APPS) SettingsPage.XRAY else SettingsPage.ROOT
+    }
+
+    AnimatedContent(
+        targetState = currentPage,
+        transitionSpec = {
+            if (targetState != SettingsPage.ROOT && initialState == SettingsPage.ROOT) {
+                (fadeIn(tween(220)) + slideInHorizontally(tween(240)) { it / 4 })
+                    .togetherWith(fadeOut(tween(180)) + slideOutHorizontally(tween(200)) { -it / 6 })
+            } else {
+                (fadeIn(tween(220)) + slideInHorizontally(tween(240)) { -it / 4 })
+                    .togetherWith(fadeOut(tween(180)) + slideOutHorizontally(tween(200)) { it / 6 })
+            }
+        },
+        label = "settingsSubpage",
+        modifier = modifier
+            .fillMaxSize()
+            .statusBarsPadding()
+    ) { page ->
+        when (page) {
+            SettingsPage.ROOT -> SettingsRootPage(
+                uiState = uiState,
+                onNavigate = { currentPage = it }
+            )
+
+            SettingsPage.THEME -> ThemeSettingsPage(
+                themeMode = uiState.settings.themeMode,
+                accentColor = uiState.settings.accentColor,
+                fontStyle = uiState.settings.fontStyle,
+                blurMode = uiState.settings.blurMode,
+                onSetThemeMode = onSetThemeMode,
+                onSetAccentColor = onSetAccentColor,
+                onSetFontStyle = onSetFontStyle,
+                onSetBlurMode = onSetBlurMode,
+                onBack = { currentPage = SettingsPage.ROOT }
+            )
+
+            SettingsPage.LANGUAGE -> LanguageSettingsPage(
+                selectedLanguage = uiState.settings.language,
+                onSetLanguage = onSetLanguage,
+                onBack = { currentPage = SettingsPage.ROOT }
+            )
+
+            SettingsPage.STATS -> StatsSettingsPage(
+                uiState = uiState,
+                onResetTraffic = onResetTraffic,
+                onBack = { currentPage = SettingsPage.ROOT }
+            )
+
+            SettingsPage.PING -> PingSettingsPage(
+                uiState = uiState,
+                onSetPingMethod = onSetPingMethod,
+                onSetHttpPingMode = onSetHttpPingMode,
+                onSetPingTimeoutMs = onSetPingTimeoutMs,
+                onSetPingTestUrl = onSetPingTestUrl,
+                onBack = { currentPage = SettingsPage.ROOT }
+            )
+
+            SettingsPage.SPEEDTEST -> SpeedTestPage(
+                uiState = uiState,
+                onStart = onStartSpeedTest,
+                onStop = onStopSpeedTest,
+                onRefreshProvider = onRefreshSpeedTestProvider,
+                onClearHistory = onClearSpeedTestHistory,
+                onBack = { currentPage = SettingsPage.ROOT }
+            )
+
+            SettingsPage.XRAY -> XraySettingsPage(
+                uiState = uiState,
+                onSetTunEnabled = onSetTunEnabled,
+                onSetDnsProvider = onSetDnsProvider,
+                onSetBypassRuTraffic = onSetBypassRuTraffic,
+                onSetBypassCnTraffic = onSetBypassCnTraffic,
+                onSetPerAppMode = onSetPerAppMode,
+                onOpenAppsPage = {
+                    onOpenAppsPicker()
+                    currentPage = SettingsPage.APPS
+                },
+                onSetUserAgent = onSetUserAgent,
+                onBack = { currentPage = SettingsPage.ROOT }
+            )
+
+            SettingsPage.ABOUT -> AboutSettingsPage(
+                uiState = uiState,
+                onOpenUrl = onOpenUrl,
+                onBack = { currentPage = SettingsPage.ROOT }
+            )
+
+            SettingsPage.APPS -> PerAppProxyPage(
+                apps = uiState.installedApps,
+                perAppMode = uiState.settings.perAppMode,
+                selectedPackages = uiState.settings.selectedAppPackages,
+                onSetPerAppMode = onSetPerAppMode,
+                onTogglePackage = onToggleAppPackage,
+                onBack = { currentPage = SettingsPage.XRAY }
+            )
+        }
+    }
+}
+
+@Composable
+private fun SettingsRootPage(
+    uiState: MainUiState,
+    onNavigate: (SettingsPage) -> Unit
+) {
+    val strings = LocalStrings.current
+    val settings = uiState.settings
+
+    val themeLabel = when (settings.themeMode) {
+        AppThemeMode.SYSTEM -> strings.themeSystem
+        AppThemeMode.LIGHT -> strings.themeLight
+        AppThemeMode.DARK -> strings.themeDark
+        AppThemeMode.AMOLED -> strings.themeAmoled
+    }
+
+    val fontLabel = when (settings.fontStyle) {
+        AppFontStyle.GOOGLE -> strings.fontGoogle
+        AppFontStyle.SAN_FRANCISCO -> strings.fontSf
+        AppFontStyle.SYSTEM -> strings.fontSystem
+    }
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .padding(start = 18.dp, end = 18.dp, top = 16.dp, bottom = 108.dp),
+        verticalArrangement = Arrangement.spacedBy(3.dp)
+    ) {
+        Text(
+            text = strings.settingsTitle,
+            style = MaterialTheme.typography.headlineMedium,
+            fontWeight = FontWeight.Bold,
+            modifier = Modifier.padding(start = 4.dp, bottom = 12.dp)
+        )
+
+        SettingsMenuRow(
+            icon = Icons.Rounded.Palette,
+            title = strings.themeSectionTitle,
+            subtitle = "$themeLabel · $fontLabel",
+            shape = RoundedCornerShape(topStart = 26.dp, topEnd = 26.dp, bottomStart = 6.dp, bottomEnd = 6.dp),
+            onClick = { onNavigate(SettingsPage.THEME) }
+        )
+
+        SettingsMenuRow(
+            icon = Icons.Rounded.Language,
+            title = strings.languageSectionTitle,
+            subtitle = settings.language.nativeLabel,
+            shape = RoundedCornerShape(6.dp),
+            onClick = { onNavigate(SettingsPage.LANGUAGE) }
+        )
+
+
+        val pingSubSummary = if (settings.pingMethod == PingMethod.GET || settings.pingMethod == PingMethod.HEAD) {
+            val modeTxt = when (settings.httpPingMode) {
+                HttpPingMode.DEFAULT -> strings.httpPingDefault
+                HttpPingMode.DOUBLE -> strings.httpPingDouble
+                HttpPingMode.KEEPALIVE -> strings.httpPingKeepAlive
+            }
+            "${settings.pingMethod.name} ($modeTxt) · ${settings.pingTimeoutMs} ${strings.msUnit}"
+        } else {
+            "${settings.pingMethod.name} · ${settings.pingTimeoutMs} ${strings.msUnit}"
+        }
+
+        SettingsMenuRow(
+            icon = Icons.Rounded.Speed,
+            title = strings.pingSectionTitle,
+            subtitle = pingSubSummary,
+            shape = RoundedCornerShape(6.dp),
+            onClick = { onNavigate(SettingsPage.PING) }
+        )
+
+        val stState = uiState.speedTestState
+        val speedTestSub = if (stState.downloadMbps != null && stState.uploadMbps != null) {
+            String.format(
+                Locale.getDefault(),
+                "↓ %.1f · ↑ %.1f %s",
+                stState.downloadMbps,
+                stState.uploadMbps,
+                strings.speedTestMbpsUnit
+            )
+        } else {
+            strings.speedTestSubtitle
+        }
+        SettingsMenuRow(
+            icon = Icons.Rounded.NetworkCheck,
+            title = strings.speedTestTitle,
+            subtitle = speedTestSub,
+            shape = RoundedCornerShape(6.dp),
+            onClick = { onNavigate(SettingsPage.SPEEDTEST) }
+        )
+
+        SettingsMenuRow(
+            icon = Icons.Rounded.Tune,
+            title = strings.routingSectionTitle,
+            subtitle = strings.routingSectionSubtitle,
+            shape = RoundedCornerShape(6.dp),
+            onClick = { onNavigate(SettingsPage.XRAY) }
+        )
+
+        SettingsMenuRow(
+            icon = Icons.Rounded.Info,
+            title = strings.aboutSectionTitle,
+            subtitle = "${BuildConfig.VERSION_NAME} · ${uiState.xrayVersion}",
+            shape = RoundedCornerShape(topStart = 6.dp, topEnd = 6.dp, bottomStart = 26.dp, bottomEnd = 26.dp),
+            onClick = { onNavigate(SettingsPage.ABOUT) }
+        )
+    }
+}
+
+@Composable
+private fun SettingsMenuRow(
+    icon: ImageVector,
+    title: String,
+    subtitle: String,
+    shape: RoundedCornerShape,
+    onClick: () -> Unit
+) {
+    Surface(
+        onClick = onClick,
+        shape = shape,
+        color = MaterialTheme.colorScheme.surfaceContainerLow,
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 16.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Box(
+                contentAlignment = Alignment.Center,
+                modifier = Modifier
+                    .size(44.dp)
+                    .clip(CircleShape)
+                    .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+            ) {
+                Icon(
+                    imageVector = icon,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.size(22.dp)
+                )
+            }
+            Spacer(Modifier.width(16.dp))
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Medium,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Spacer(Modifier.height(2.dp))
+                Text(
+                    text = subtitle,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+            Icon(
+                imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+    }
+}
+
+@Composable
+private fun SubpageScaffold(
+    title: String,
+    onBack: () -> Unit,
+    content: @Composable () -> Unit
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .padding(start = 18.dp, end = 18.dp, top = 12.dp, bottom = 108.dp)
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(bottom = 16.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Surface(
+                onClick = onBack,
+                shape = CircleShape,
+                color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                modifier = Modifier.size(44.dp)
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
+                        contentDescription = null,
+                        modifier = Modifier.size(22.dp)
+                    )
+                }
+            }
+            Spacer(Modifier.width(12.dp))
+            Text(
+                text = title,
+                style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.SemiBold
+            )
+        }
+        content()
+    }
+}
+
+@Composable
+private fun ThemeSettingsPage(
+    themeMode: AppThemeMode,
+    accentColor: AppAccentColor,
+    fontStyle: AppFontStyle,
+    blurMode: AppBlurMode,
+    onSetThemeMode: (AppThemeMode) -> Unit,
+    onSetAccentColor: (AppAccentColor) -> Unit,
+    onSetFontStyle: (AppFontStyle) -> Unit,
+    onSetBlurMode: (AppBlurMode) -> Unit,
+    onBack: () -> Unit
+) {
+    val strings = LocalStrings.current
+    val modeTiles = listOf(
+        Triple(AppThemeMode.SYSTEM, strings.themeSystem, Icons.Rounded.AutoAwesome),
+        Triple(AppThemeMode.LIGHT, strings.themeLight, Icons.Rounded.WbSunny),
+        Triple(AppThemeMode.DARK, strings.themeDark, Icons.Rounded.DarkMode),
+        Triple(AppThemeMode.AMOLED, strings.themeAmoled, Icons.Rounded.Contrast)
+    )
+    val blurTiles = listOf(
+        Triple(AppBlurMode.OFF, strings.blurOff, Icons.Rounded.BlurOff),
+        Triple(AppBlurMode.SUBTLE, strings.blurSubtle, Icons.Rounded.BlurLinear),
+        Triple(AppBlurMode.GLASS, strings.blurGlass, Icons.Rounded.BlurOn),
+        Triple(AppBlurMode.STRONG, strings.blurStrong, Icons.Rounded.AutoAwesome)
+    )
+    val fontLabel = when (fontStyle) {
+        AppFontStyle.GOOGLE -> strings.fontGoogle
+        AppFontStyle.SAN_FRANCISCO -> strings.fontSf
+        AppFontStyle.SYSTEM -> strings.fontSystem
+    }
+
+    SubpageScaffold(title = strings.themeSectionTitle, onBack = onBack) {
+        Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+            // Theme Mode Card with Expressive Rounded-Square / Scalloped Tiles
+            Surface(
+                shape = RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp, bottomStart = 6.dp, bottomEnd = 6.dp),
+                color = MaterialTheme.colorScheme.surfaceContainerLow,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(modifier = Modifier.padding(16.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = strings.themeSectionTitle,
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.Medium,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                            Text(
+                                text = modeTiles.firstOrNull { it.first == themeMode }?.second ?: "",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                        Spacer(Modifier.width(12.dp))
+                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            modeTiles.forEach { (mode, _, icon) ->
+                                val selected = themeMode == mode
+                                val shape = remember(selected, mode) {
+                                    when {
+                                        selected && mode == AppThemeMode.SYSTEM -> ScallopedCookieShape(9, 0.055f)
+                                        selected -> CircleShape
+                                        else -> RoundedCornerShape(14.dp)
+                                    }
+                                }
+                                Surface(
+                                    onClick = { onSetThemeMode(mode) },
+                                    shape = shape,
+                                    color = if (selected) {
+                                        MaterialTheme.colorScheme.primary
+                                    } else {
+                                        MaterialTheme.colorScheme.surfaceContainerHigh
+                                    },
+                                    modifier = Modifier.size(42.dp)
+                                ) {
+                                    Box(contentAlignment = Alignment.Center) {
+                                        Icon(
+                                            imageVector = icon,
+                                            contentDescription = null,
+                                            tint = if (selected) {
+                                                MaterialTheme.colorScheme.onPrimary
+                                            } else {
+                                                MaterialTheme.colorScheme.onSurfaceVariant
+                                            },
+                                            modifier = Modifier.size(20.dp)
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            // Accent Color Swatches Row
+            Surface(
+                shape = RoundedCornerShape(topStart = 6.dp, topEnd = 6.dp, bottomStart = 22.dp, bottomEnd = 22.dp),
+                color = MaterialTheme.colorScheme.surfaceContainerLow,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(modifier = Modifier.padding(16.dp)) {
+                    Text(
+                        text = strings.accentPaletteLabel,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Spacer(Modifier.height(10.dp))
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        val supportsDynamic = android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S
+                        val visiblePresets = if (supportsDynamic) {
+                            listOf(AppAccentColor.DYNAMIC) +
+                                AppAccentColor.entries.filter { it != AppAccentColor.DYNAMIC }
+                        } else {
+                            listOf(AppAccentColor.OCEAN) +
+                                AppAccentColor.entries.filter { it != AppAccentColor.DYNAMIC && it != AppAccentColor.OCEAN }
+                        }
+                        visiblePresets.forEach { preset ->
+                            val selected = accentColor == preset
+                            Box(
+                                contentAlignment = Alignment.Center,
+                                modifier = Modifier
+                                    .size(if (selected) 40.dp else 36.dp)
+                                    .clip(CircleShape)
+                                    .then(
+                                        if (selected) {
+                                            Modifier.border(
+                                                2.5.dp,
+                                                MaterialTheme.colorScheme.primary,
+                                                CircleShape
+                                            )
+                                        } else {
+                                            Modifier
+                                        }
+                                    )
+                                    .padding(3.dp)
+                                    .clip(CircleShape)
+                                    .background(Color(preset.swatchHex))
+                                    .clickable { onSetAccentColor(preset) }
+                            ) {
+                                if (preset == AppAccentColor.DYNAMIC) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.AutoAwesome,
+                                        contentDescription = null,
+                                        tint = Color.White,
+                                        modifier = Modifier.size(16.dp)
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            Spacer(Modifier.height(10.dp))
+
+            // Font Picker Card (Google Sans / San Francisco / System)
+            Surface(
+                shape = RoundedCornerShape(22.dp),
+                color = MaterialTheme.colorScheme.surfaceContainerLow,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(16.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = strings.fontsLabel,
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Medium
+                        )
+                        Text(
+                            text = fontLabel,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        listOf(
+                            AppFontStyle.GOOGLE to "Aa",
+                            AppFontStyle.SAN_FRANCISCO to "SF",
+                            AppFontStyle.SYSTEM to "Sys"
+                        ).forEach { (styleOpt, badge) ->
+                            val selected = fontStyle == styleOpt
+                            Surface(
+                                onClick = { onSetFontStyle(styleOpt) },
+                                shape = if (selected) CircleShape else RoundedCornerShape(14.dp),
+                                color = if (selected) {
+                                    MaterialTheme.colorScheme.primary
+                                } else {
+                                    MaterialTheme.colorScheme.surfaceContainerHigh
+                                },
+                                modifier = Modifier.size(46.dp)
+                            ) {
+                                Box(contentAlignment = Alignment.Center) {
+                                    Text(
+                                        text = badge,
+                                        fontSize = 14.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = if (selected) {
+                                            MaterialTheme.colorScheme.onPrimary
+                                        } else {
+                                            MaterialTheme.colorScheme.onSurfaceVariant
+                                        }
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            Spacer(Modifier.height(10.dp))
+
+            // Blur Mode Card (Выбор блюра)
+            Surface(
+                shape = RoundedCornerShape(22.dp),
+                color = MaterialTheme.colorScheme.surfaceContainerLow,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(modifier = Modifier.padding(16.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = strings.blurLabel,
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.Medium,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                            Text(
+                                text = blurTiles.firstOrNull { it.first == blurMode }?.second ?: "",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.primary,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                            Spacer(Modifier.height(2.dp))
+                            Text(
+                                text = strings.blurSubtitle,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        Spacer(Modifier.width(12.dp))
+                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            blurTiles.forEach { (opt, _, icon) ->
+                                val selected = blurMode == opt
+                                Surface(
+                                    onClick = { onSetBlurMode(opt) },
+                                    shape = if (selected) CircleShape else RoundedCornerShape(14.dp),
+                                    color = if (selected) {
+                                        MaterialTheme.colorScheme.primary
+                                    } else {
+                                        MaterialTheme.colorScheme.surfaceContainerHigh
+                                    },
+                                    modifier = Modifier.size(42.dp)
+                                ) {
+                                    Box(contentAlignment = Alignment.Center) {
+                                        Icon(
+                                            imageVector = icon,
+                                            contentDescription = null,
+                                            tint = if (selected) {
+                                                MaterialTheme.colorScheme.onPrimary
+                                            } else {
+                                                MaterialTheme.colorScheme.onSurfaceVariant
+                                            },
+                                            modifier = Modifier.size(20.dp)
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun LanguageSettingsPage(
+    selectedLanguage: AppLanguage,
+    onSetLanguage: (AppLanguage) -> Unit,
+    onBack: () -> Unit
+) {
+    val strings = LocalStrings.current
+    val flagMap = remember {
+        mapOf(
+            AppLanguage.EN to "1f1ec-1f1e7",
+            AppLanguage.RU to "1f1f7-1f1fa",
+            AppLanguage.ZH to "1f1e8-1f1f3",
+            AppLanguage.FA to "1f1ee-1f1f7",
+            AppLanguage.AR to "1f1f8-1f1e6"
+        )
+    }
+
+    SubpageScaffold(title = strings.languageSectionTitle, onBack = onBack) {
+        Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+            val entries = AppLanguage.entries
+            entries.forEachIndexed { idx, lang ->
+                val selected = selectedLanguage == lang
+                val shape = when {
+                    entries.size == 1 -> RoundedCornerShape(22.dp)
+                    idx == 0 -> RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp, bottomStart = 6.dp, bottomEnd = 6.dp)
+                    idx == entries.lastIndex -> RoundedCornerShape(topStart = 6.dp, topEnd = 6.dp, bottomStart = 22.dp, bottomEnd = 22.dp)
+                    else -> RoundedCornerShape(6.dp)
+                }
+                Surface(
+                    onClick = { onSetLanguage(lang) },
+                    shape = shape,
+                    color = if (selected) {
+                        MaterialTheme.colorScheme.primaryContainer
+                    } else {
+                        MaterialTheme.colorScheme.surfaceContainerLow
+                    },
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp, vertical = 14.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Box(
+                            contentAlignment = Alignment.Center,
+                            modifier = Modifier
+                                .size(40.dp)
+                                .clip(if (selected) CircleShape else RoundedCornerShape(12.dp))
+                                .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+                        ) {
+                            TwemojiIcon(code = flagMap[lang], size = 22.dp)
+                        }
+                        Spacer(Modifier.width(14.dp))
+                        Text(
+                            text = lang.nativeLabel,
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+                            color = if (selected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface,
+                            modifier = Modifier.weight(1f)
+                        )
+                        RadioButton(
+                            selected = selected,
+                            onClick = { onSetLanguage(lang) }
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun StatsSettingsPage(
+    uiState: MainUiState,
+    onResetTraffic: () -> Unit,
+    onBack: () -> Unit
+) {
+    val strings = LocalStrings.current
+    var showResetDialog by remember { mutableStateOf(false) }
+
+    SubpageScaffold(title = strings.trafficTitle, onBack = onBack) {
+        Surface(
+            shape = RoundedCornerShape(26.dp),
+            color = MaterialTheme.colorScheme.surfaceContainerLow,
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Column(
+                modifier = Modifier.padding(18.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    StatBox(
+                        icon = Icons.Rounded.ArrowDownward,
+                        label = strings.downloaded,
+                        value = TrafficFormatter.formatBytes(uiState.trafficStats.totalDownloadBytes),
+                        modifier = Modifier.weight(1f)
+                    )
+                    StatBox(
+                        icon = Icons.Rounded.ArrowUpward,
+                        label = strings.uploaded,
+                        value = TrafficFormatter.formatBytes(uiState.trafficStats.totalUploadBytes),
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    StatBox(
+                        icon = Icons.Rounded.AutoAwesome,
+                        label = strings.connectsCountLabel,
+                        value = uiState.usageAnalytics.totalConnectCount.toString(),
+                        modifier = Modifier.weight(1f)
+                    )
+                    StatBox(
+                        icon = Icons.Rounded.Close,
+                        label = strings.disconnectsCountLabel,
+                        value = uiState.usageAnalytics.totalDisconnectCount.toString(),
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+
+                Surface(
+                    shape = RoundedCornerShape(16.dp),
+                    color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp, vertical = 14.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = strings.total,
+                            style = MaterialTheme.typography.bodyLarge,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        Text(
+                            text = TrafficFormatter.formatBytes(uiState.trafficStats.totalTrafficBytes),
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.SemiBold,
+                            color = MaterialTheme.colorScheme.primary
+                        )
+                    }
+                }
+
+                FilledTonalButton(
+                    onClick = { showResetDialog = true },
+                    shape = RoundedCornerShape(50),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Icon(Icons.Rounded.DeleteOutline, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text(strings.reset)
+                }
+            }
+        }
+    }
+
+    if (showResetDialog) {
+        AlertDialog(
+            onDismissRequest = { showResetDialog = false },
+            title = { Text(strings.resetStatsTitle) },
+            text = { Text(strings.resetStatsBody) },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        showResetDialog = false
+                        onResetTraffic()
+                    }
+                ) {
+                    Text(strings.reset)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showResetDialog = false }) {
+                    Text(strings.cancel)
+                }
+            }
+        )
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun PingSettingsPage(
+    uiState: MainUiState,
+    onSetPingMethod: (PingMethod) -> Unit,
+    onSetHttpPingMode: (HttpPingMode) -> Unit,
+    onSetPingTimeoutMs: (Int) -> Unit,
+    onSetPingTestUrl: (String) -> Unit,
+    onBack: () -> Unit
+) {
+    val strings = LocalStrings.current
+    val settings = uiState.settings
+    var testUrlDraft by remember(settings.pingTestUrl) { mutableStateOf(settings.pingTestUrl) }
+
+    SubpageScaffold(title = strings.pingSectionTitle, onBack = onBack) {
+        Surface(
+            shape = RoundedCornerShape(22.dp),
+            color = MaterialTheme.colorScheme.surfaceContainerLow,
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Column(modifier = Modifier.padding(18.dp)) {
+                Text(
+                    text = strings.pingMethodLabel,
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Spacer(Modifier.height(10.dp))
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    PingMethod.entries.forEach { method ->
+                        val selected = settings.pingMethod == method
+                        Surface(
+                            onClick = { onSetPingMethod(method) },
+                            shape = if (selected) CircleShape else RoundedCornerShape(14.dp),
+                            color = if (selected) {
+                                MaterialTheme.colorScheme.primary
+                            } else {
+                                MaterialTheme.colorScheme.surfaceContainerHigh
+                            }
+                        ) {
+                            Text(
+                                text = method.name,
+                                style = MaterialTheme.typography.labelLarge,
+                                fontWeight = FontWeight.SemiBold,
+                                color = if (selected) {
+                                    MaterialTheme.colorScheme.onPrimary
+                                } else {
+                                    MaterialTheme.colorScheme.onSurface
+                                },
+                                modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp)
+                            )
+                        }
+                    }
+                }
+
+                Spacer(Modifier.height(16.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Text(strings.pingTimeoutLabel, style = MaterialTheme.typography.bodyMedium)
+                    Text(
+                        text = "${settings.pingTimeoutMs} ${strings.msUnit}",
+                        style = MaterialTheme.typography.bodyMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                }
+                Slider(
+                    value = settings.pingTimeoutMs.toFloat(),
+                    onValueChange = { raw ->
+                        val stepped = ((raw / 500f).roundToInt() * 500).coerceIn(500, 10000)
+                        onSetPingTimeoutMs(stepped)
+                    },
+                    valueRange = 500f..10000f,
+                    steps = 18
+                )
+
+                AnimatedVisibility(
+                    visible = settings.pingMethod == PingMethod.GET || settings.pingMethod == PingMethod.HEAD
+                ) {
+                    Column {
+                        Spacer(Modifier.height(10.dp))
+                        Text(
+                            text = strings.httpPingModeLabel,
+                            style = MaterialTheme.typography.labelLarge,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        Spacer(Modifier.height(8.dp))
+                        FlowRow(
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            listOf(
+                                HttpPingMode.DEFAULT to strings.httpPingDefault,
+                                HttpPingMode.DOUBLE to strings.httpPingDouble,
+                                HttpPingMode.KEEPALIVE to strings.httpPingKeepAlive
+                            ).forEach { (mode, label) ->
+                                val selected = settings.httpPingMode == mode
+                                Surface(
+                                    onClick = { onSetHttpPingMode(mode) },
+                                    shape = if (selected) CircleShape else RoundedCornerShape(14.dp),
+                                    color = if (selected) {
+                                        MaterialTheme.colorScheme.primary
+                                    } else {
+                                        MaterialTheme.colorScheme.surfaceContainerHigh
+                                    }
+                                ) {
+                                    Text(
+                                        text = label,
+                                        style = MaterialTheme.typography.labelLarge,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = if (selected) {
+                                            MaterialTheme.colorScheme.onPrimary
+                                        } else {
+                                            MaterialTheme.colorScheme.onSurface
+                                        },
+                                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp)
+                                    )
+                                }
+                            }
+                        }
+
+                        Spacer(Modifier.height(14.dp))
+                        OutlinedTextField(
+                            value = testUrlDraft,
+                            onValueChange = {
+                                testUrlDraft = it
+                                onSetPingTestUrl(it)
+                            },
+                            label = { Text(strings.pingTestUrlLabel) },
+                            singleLine = true,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun XraySettingsPage(
+    uiState: MainUiState,
+    onSetTunEnabled: (Boolean) -> Unit,
+    onSetDnsProvider: (com.veyro.vpn.domain.model.DnsProvider) -> Unit,
+    onSetBypassRuTraffic: (Boolean) -> Unit,
+    onSetBypassCnTraffic: (Boolean) -> Unit,
+    onSetPerAppMode: (PerAppMode) -> Unit,
+    onOpenAppsPage: () -> Unit,
+    onSetUserAgent: (String) -> Unit,
+    onBack: () -> Unit
+) {
+    val strings = LocalStrings.current
+    val settings = uiState.settings
+    var uaDraft by remember(settings.userAgent) { mutableStateOf(settings.userAgent) }
+
+    val uaPresets = remember {
+        listOf(
+            "Veyro" to "veyro-android/${BuildConfig.VERSION_NAME}",
+            "Happ" to "Happ/3.0.0/Android",
+            "v2rayNG" to "v2rayNG/1.9.16",
+            "NekoBox" to "NekoBox/Android/1.3.4"
+        )
+    }
+
+    SubpageScaffold(title = strings.routingSectionTitle, onBack = onBack) {
+        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Surface(
+                shape = RoundedCornerShape(22.dp),
+                color = MaterialTheme.colorScheme.surfaceContainerLow,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(modifier = Modifier.padding(18.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = strings.tunModeTitle,
+                                style = MaterialTheme.typography.bodyLarge,
+                                fontWeight = FontWeight.Medium
+                            )
+                            Text(
+                                text = if (settings.tunEnabled) strings.tunModeDescOn else strings.tunModeDescOff,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        Spacer(Modifier.width(12.dp))
+                        Switch(
+                            checked = settings.tunEnabled,
+                            onCheckedChange = onSetTunEnabled
+                        )
+                    }
+
+                    HorizontalDivider(modifier = Modifier.padding(vertical = 12.dp))
+
+                    Text(
+                        text = strings.perAppProxyTitle,
+                        style = MaterialTheme.typography.bodyLarge,
+                        fontWeight = FontWeight.Medium
+                    )
+                    Text(
+                        text = strings.perAppProxySummary,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Spacer(Modifier.height(8.dp))
+
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(12.dp))
+                            .clickable { onSetPerAppMode(PerAppMode.BYPASS_SELECTED) }
+                            .padding(vertical = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        RadioButton(
+                            selected = settings.perAppMode == PerAppMode.BYPASS_SELECTED,
+                            onClick = { onSetPerAppMode(PerAppMode.BYPASS_SELECTED) }
+                        )
+                        Text(strings.perAppBypassMode, style = MaterialTheme.typography.bodyMedium)
+                    }
+
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(12.dp))
+                            .clickable { onSetPerAppMode(PerAppMode.PROXY_SELECTED) }
+                            .padding(vertical = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        RadioButton(
+                            selected = settings.perAppMode == PerAppMode.PROXY_SELECTED,
+                            onClick = { onSetPerAppMode(PerAppMode.PROXY_SELECTED) }
+                        )
+                        Text(strings.perAppOnlyMode, style = MaterialTheme.typography.bodyMedium)
+                    }
+
+                    Spacer(Modifier.height(8.dp))
+                    FilledTonalButton(
+                        onClick = onOpenAppsPage,
+                        shape = RoundedCornerShape(50),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text("${strings.selectAppsBtn} (${settings.selectedAppPackages.size})")
+                        Spacer(Modifier.width(6.dp))
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Rounded.ArrowForward,
+                            contentDescription = null,
+                            modifier = Modifier.size(16.dp)
+                        )
+                    }
+                }
+            }
+
+            // DNS Provider Selection
+            Surface(
+                shape = RoundedCornerShape(22.dp),
+                color = MaterialTheme.colorScheme.surfaceContainerLow,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(modifier = Modifier.padding(18.dp)) {
+                    Text(
+                        text = "DNS",
+                        style = MaterialTheme.typography.bodyLarge,
+                        fontWeight = FontWeight.Medium
+                    )
+                    Text(
+                        text = "${settings.dnsProvider.displayName} (${settings.dnsProvider.primaryIp})",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Spacer(Modifier.height(12.dp))
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        com.veyro.vpn.domain.model.DnsProvider.entries.forEach { provider ->
+                            val selected = settings.dnsProvider == provider
+                            androidx.compose.material3.FilterChip(
+                                selected = selected,
+                                onClick = { onSetDnsProvider(provider) },
+                                label = {
+                                    Text(
+                                        text = provider.displayName,
+                                        maxLines = 1
+                                    )
+                                },
+                                modifier = Modifier.weight(1f)
+                            )
+                        }
+                    }
+                }
+            }
+
+            // Direct Bypass Routing (RU .ru/.su/.рф + China .cn)
+            Surface(
+                shape = RoundedCornerShape(22.dp),
+                color = MaterialTheme.colorScheme.surfaceContainerLow,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(modifier = Modifier.padding(18.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = strings.bypassRuTrafficTitle,
+                                style = MaterialTheme.typography.bodyLarge,
+                                fontWeight = FontWeight.Medium
+                            )
+                            Text(
+                                text = strings.bypassRuTrafficSubtitle,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        Spacer(Modifier.width(12.dp))
+                        Switch(
+                            checked = settings.bypassRuTraffic,
+                            onCheckedChange = onSetBypassRuTraffic
+                        )
+                    }
+
+                    HorizontalDivider(modifier = Modifier.padding(vertical = 12.dp))
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = strings.bypassCnTrafficTitle,
+                                style = MaterialTheme.typography.bodyLarge,
+                                fontWeight = FontWeight.Medium
+                            )
+                            Text(
+                                text = strings.bypassCnTrafficSubtitle,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        Spacer(Modifier.width(12.dp))
+                        Switch(
+                            checked = settings.bypassCnTraffic,
+                            onCheckedChange = onSetBypassCnTraffic
+                        )
+                    }
+                }
+            }
+
+            // User-Agent / Spoofer for Xray JSON subscriptions
+            Surface(
+                shape = RoundedCornerShape(22.dp),
+                color = MaterialTheme.colorScheme.surfaceContainerLow,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(modifier = Modifier.padding(18.dp)) {
+                    Text(
+                        text = strings.userAgentTitle,
+                        style = MaterialTheme.typography.bodyLarge,
+                        fontWeight = FontWeight.Medium
+                    )
+                    Text(
+                        text = strings.userAgentSubtitle,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Spacer(Modifier.height(10.dp))
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        uaPresets.forEach { (label, uaValue) ->
+                            val selected = settings.userAgent.equals(uaValue, ignoreCase = true)
+                            Surface(
+                                onClick = {
+                                    uaDraft = uaValue
+                                    onSetUserAgent(uaValue)
+                                },
+                                shape = CircleShape,
+                                color = if (selected) {
+                                    MaterialTheme.colorScheme.primary
+                                } else {
+                                    MaterialTheme.colorScheme.surfaceContainerHigh
+                                }
+                            ) {
+                                Text(
+                                    text = label,
+                                    style = MaterialTheme.typography.labelLarge,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = if (selected) {
+                                        MaterialTheme.colorScheme.onPrimary
+                                    } else {
+                                        MaterialTheme.colorScheme.onSurface
+                                    },
+                                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp)
+                                )
+                            }
+                        }
+                    }
+                    Spacer(Modifier.height(10.dp))
+                    OutlinedTextField(
+                        value = uaDraft,
+                        onValueChange = {
+                            uaDraft = it
+                            onSetUserAgent(it)
+                        },
+                        label = { Text(strings.customUaLabel) },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun AboutSettingsPage(
+    uiState: MainUiState,
+    onOpenUrl: (String) -> Unit,
+    onBack: () -> Unit
+) {
+    val strings = LocalStrings.current
+    val coreStatusText = when (uiState.vpnStatus) {
+        VpnStatus.CONNECTED -> strings.connected.lowercase()
+        VpnStatus.CONNECTING -> strings.connecting.lowercase()
+        VpnStatus.DISCONNECTED -> strings.coreStoppedLabel
+    }
+
+    SubpageScaffold(title = strings.aboutSectionTitle, onBack = onBack) {
+        Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+            AboutGroupedCard(
+                title = strings.appVersionLabel,
+                subtitle = BuildConfig.VERSION_NAME,
+                badgeText = strings.betaBadge,
+                badgeBg = MaterialTheme.colorScheme.primaryContainer,
+                badgeFg = MaterialTheme.colorScheme.onPrimaryContainer,
+                shape = RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp, bottomStart = 6.dp, bottomEnd = 6.dp)
+            )
+            AboutGroupedCard(
+                title = strings.coreVersionLabel,
+                subtitle = uiState.xrayVersion,
+                badgeText = coreStatusText,
+                badgeBg = if (uiState.vpnStatus == VpnStatus.CONNECTED) {
+                    MaterialTheme.colorScheme.primaryContainer
+                } else {
+                    MaterialTheme.colorScheme.surfaceContainerHigh
+                },
+                badgeFg = if (uiState.vpnStatus == VpnStatus.CONNECTED) {
+                    MaterialTheme.colorScheme.onPrimaryContainer
+                } else {
+                    MaterialTheme.colorScheme.onSurfaceVariant
+                },
+                shape = RoundedCornerShape(6.dp)
+            )
+            AboutGroupedCard(
+                title = strings.buildDateLabel,
+                subtitle = BuildConfig.BUILD_TIME,
+                badgeText = null,
+                badgeBg = Color.Transparent,
+                badgeFg = Color.Unspecified,
+                shape = RoundedCornerShape(6.dp)
+            )
+            Surface(
+                onClick = { onOpenUrl("https://t.me/veyrowe") },
+                shape = RoundedCornerShape(topStart = 6.dp, topEnd = 6.dp, bottomStart = 22.dp, bottomEnd = 22.dp),
+                color = MaterialTheme.colorScheme.surfaceContainerLow,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 18.dp, vertical = 16.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = strings.telegramChannelLabel,
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Medium
+                        )
+                        Spacer(Modifier.height(3.dp))
+                        Text(
+                            text = "t.me/veyrowe",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.primary,
+                            fontWeight = FontWeight.Medium
+                        )
+                    }
+                    Surface(
+                        shape = CircleShape,
+                        color = MaterialTheme.colorScheme.primaryContainer
+                    ) {
+                        Box(
+                            contentAlignment = Alignment.Center,
+                            modifier = Modifier.size(38.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Rounded.Send,
+                                contentDescription = "t.me/veyrowe",
+                                tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                                modifier = Modifier.size(18.dp)
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun AboutGroupedCard(
+    title: String,
+    subtitle: String,
+    badgeText: String?,
+    badgeBg: Color,
+    badgeFg: Color,
+    shape: RoundedCornerShape
+) {
+    Surface(
+        shape = shape,
+        color = MaterialTheme.colorScheme.surfaceContainerLow,
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 18.dp, vertical = 16.dp)
+        ) {
+            Text(
+                text = title,
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Medium
+            )
+            Spacer(Modifier.height(4.dp))
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Text(
+                    text = subtitle,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                if (!badgeText.isNullOrBlank()) {
+                    Surface(
+                        shape = CircleShape,
+                        color = badgeBg
+                    ) {
+                        Text(
+                            text = badgeText,
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.SemiBold,
+                            color = badgeFg,
+                            modifier = Modifier.padding(horizontal = 9.dp, vertical = 3.dp)
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun StatBox(
+    icon: ImageVector,
+    label: String,
+    value: String,
+    modifier: Modifier = Modifier
+) {
+    Surface(
+        shape = RoundedCornerShape(16.dp),
+        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+        modifier = modifier
+    ) {
+        Row(
+            modifier = Modifier.padding(14.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.size(20.dp)
+            )
+            Spacer(Modifier.width(8.dp))
+            Column {
+                Text(
+                    text = label,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Text(
+                    text = value,
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.SemiBold
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun PerAppProxyPage(
+    apps: List<InstalledAppInfo>,
+    perAppMode: PerAppMode,
+    selectedPackages: Set<String>,
+    onSetPerAppMode: (PerAppMode) -> Unit,
+    onTogglePackage: (String) -> Unit,
+    onBack: () -> Unit
+) {
+    val strings = LocalStrings.current
+    var query by rememberSaveable { mutableStateOf("") }
+
+    val filtered = remember(apps, query) {
+        val q = query.trim().lowercase()
+        if (q.isEmpty()) apps
+        else apps.filter {
+            it.label.lowercase().contains(q) || it.packageName.lowercase().contains(q)
+        }
+    }
+
+    val isBypass = perAppMode == PerAppMode.BYPASS_SELECTED
+
+    Box(modifier = Modifier.fillMaxSize()) {
+        LazyColumn(
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 104.dp),
+            verticalArrangement = Arrangement.spacedBy(2.dp),
+            modifier = Modifier.fillMaxSize()
+        ) {
+            item(key = "header_mode") {
+                Surface(
+                    onClick = {
+                        onSetPerAppMode(
+                            if (isBypass) PerAppMode.PROXY_SELECTED else PerAppMode.BYPASS_SELECTED
+                        )
+                    },
+                    shape = RoundedCornerShape(24.dp),
+                    color = MaterialTheme.colorScheme.surfaceContainerLow,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp, vertical = 14.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Box(
+                            contentAlignment = Alignment.Center,
+                            modifier = Modifier
+                                .size(46.dp)
+                                .clip(RoundedCornerShape(15.dp))
+                                .background(MaterialTheme.colorScheme.primaryContainer)
+                        ) {
+                            Icon(
+                                imageVector = if (isBypass) Icons.Rounded.Block else Icons.Rounded.VpnLock,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                                modifier = Modifier.size(22.dp)
+                            )
+                        }
+                        Spacer(Modifier.width(14.dp))
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = strings.perAppProxyTitle,
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.SemiBold,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                            Spacer(Modifier.height(2.dp))
+                            Text(
+                                text = if (isBypass) strings.perAppBypassMode else strings.perAppOnlyMode,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 2
+                            )
+                        }
+                        Spacer(Modifier.width(8.dp))
+                        Surface(
+                            shape = CircleShape,
+                            color = MaterialTheme.colorScheme.surfaceContainerHigh
+                        ) {
+                            Box(
+                                contentAlignment = Alignment.Center,
+                                modifier = Modifier.size(34.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.SwapHoriz,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                            }
+                        }
+                    }
+                }
+                Spacer(Modifier.height(10.dp))
+            }
+
+            item(key = "search_bar") {
+                Surface(
+                    shape = CircleShape,
+                    color = MaterialTheme.colorScheme.surfaceContainerLow,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(50.dp)
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(horizontal = 16.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Search,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(20.dp)
+                        )
+                        Spacer(Modifier.width(12.dp))
+                        Box(
+                            modifier = Modifier.weight(1f),
+                            contentAlignment = Alignment.CenterStart
+                        ) {
+                            if (query.isEmpty()) {
+                                Text(
+                                    text = strings.searchAppsHint,
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                            BasicTextField(
+                                value = query,
+                                onValueChange = { query = it },
+                                singleLine = true,
+                                textStyle = MaterialTheme.typography.bodyMedium.copy(
+                                    color = MaterialTheme.colorScheme.onSurface
+                                ),
+                                cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
+                                modifier = Modifier.fillMaxWidth()
+                            )
+                        }
+                        if (query.isNotEmpty()) {
+                            Icon(
+                                imageVector = Icons.Rounded.Close,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier
+                                    .size(20.dp)
+                                    .clip(CircleShape)
+                                    .clickable { query = "" }
+                            )
+                        }
+                    }
+                }
+                Spacer(Modifier.height(10.dp))
+            }
+
+            itemsIndexed(filtered, key = { _, item -> item.packageName }) { index, app ->
+                val checked = app.packageName in selectedPackages
+                val itemShape = when {
+                    filtered.size == 1 -> RoundedCornerShape(22.dp)
+                    index == 0 -> RoundedCornerShape(
+                        topStart = 22.dp,
+                        topEnd = 22.dp,
+                        bottomStart = 6.dp,
+                        bottomEnd = 6.dp
+                    )
+                    index == filtered.lastIndex -> RoundedCornerShape(
+                        topStart = 6.dp,
+                        topEnd = 6.dp,
+                        bottomStart = 22.dp,
+                        bottomEnd = 22.dp
+                    )
+                    else -> RoundedCornerShape(6.dp)
+                }
+
+                Surface(
+                    onClick = { onTogglePackage(app.packageName) },
+                    shape = itemShape,
+                    color = if (checked) {
+                        MaterialTheme.colorScheme.primaryContainer
+                    } else {
+                        MaterialTheme.colorScheme.surfaceContainerLow
+                    },
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp, vertical = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Box(
+                            contentAlignment = Alignment.Center,
+                            modifier = Modifier
+                                .size(40.dp)
+                                .clip(CircleShape)
+                                .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+                        ) {
+                            if (app.icon != null) {
+                                Image(
+                                    bitmap = app.icon,
+                                    contentDescription = app.label,
+                                    contentScale = ContentScale.Crop,
+                                    modifier = Modifier.fillMaxSize()
+                                )
+                            } else {
+                                Icon(
+                                    imageVector = Icons.Rounded.Apps,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.size(20.dp)
+                                )
+                            }
+                        }
+
+                        Spacer(Modifier.width(14.dp))
+
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = app.label,
+                                style = MaterialTheme.typography.titleSmall,
+                                fontSize = 15.sp,
+                                fontWeight = if (checked) FontWeight.SemiBold else FontWeight.Medium,
+                                color = if (checked) {
+                                    MaterialTheme.colorScheme.onPrimaryContainer
+                                } else {
+                                    MaterialTheme.colorScheme.onSurface
+                                },
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                            Spacer(Modifier.height(1.dp))
+                            Text(
+                                text = app.packageName,
+                                style = MaterialTheme.typography.bodySmall,
+                                fontSize = 12.sp,
+                                color = if (checked) {
+                                    MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.78f)
+                                } else {
+                                    MaterialTheme.colorScheme.onSurfaceVariant
+                                },
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+
+                        if (checked) {
+                            Spacer(Modifier.width(10.dp))
+                            Icon(
+                                imageVector = Icons.Rounded.CheckCircle,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(22.dp)
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
+        // Bottom floating pill bar (Back + Title pill), styled like Material 3 Expressive reference
+        Row(
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .navigationBarsPadding()
+                .imePadding()
+                .padding(horizontal = 18.dp, vertical = 14.dp),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Surface(
+                onClick = onBack,
+                shape = CircleShape,
+                color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                shadowElevation = 6.dp,
+                modifier = Modifier.size(50.dp)
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onSurface,
+                        modifier = Modifier.size(22.dp)
+                    )
+                }
+            }
+
+            Surface(
+                onClick = onBack,
+                shape = CircleShape,
+                color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                shadowElevation = 6.dp,
+                modifier = Modifier.height(50.dp)
+            ) {
+                Row(
+                    modifier = Modifier.padding(horizontal = 18.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.Apps,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onSurface,
+                        modifier = Modifier.size(19.dp)
+                    )
+                    Text(
+                        text = if (selectedPackages.isNotEmpty()) {
+                            "${strings.perAppProxyTitle} (${selectedPackages.size})"
+                        } else {
+                            strings.perAppProxyTitle
+                        },
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.Medium,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        maxLines = 1
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun SpeedTestPage(
+    uiState: MainUiState,
+    onStart: () -> Unit,
+    onStop: () -> Unit,
+    onRefreshProvider: () -> Unit,
+    onClearHistory: () -> Unit,
+    onBack: () -> Unit
+) {
+    val strings = LocalStrings.current
+    val st = uiState.speedTestState
+    val isVpnActive = uiState.vpnStatus == VpnStatus.CONNECTED
+
+    LaunchedEffect(uiState.vpnStatus) {
+        if (!st.isRunning) {
+            onRefreshProvider()
+        }
+    }
+
+    val phaseText = when (st.phase) {
+        SpeedTestPhase.IDLE -> "Speedtest.net"
+        SpeedTestPhase.FINDING_SERVER -> strings.speedTestFindingServer
+        SpeedTestPhase.PING -> strings.pingLabel
+        SpeedTestPhase.DOWNLOAD -> strings.download
+        SpeedTestPhase.UPLOAD -> strings.upload
+        SpeedTestPhase.COMPLETED -> strings.done
+        SpeedTestPhase.FAILED -> st.errorMessage ?: "Error"
+    }
+
+    val buttonCorner by animateDpAsState(
+        targetValue = if (st.isRunning) 18.dp else 32.dp,
+        animationSpec = spring(dampingRatio = 0.65f, stiffness = Spring.StiffnessMediumLow),
+        label = "speedTestBtnCorner"
+    )
+    val buttonBg by animateColorAsState(
+        targetValue = if (st.isRunning) {
+            MaterialTheme.colorScheme.errorContainer
+        } else {
+            MaterialTheme.colorScheme.primary
+        },
+        animationSpec = tween(220),
+        label = "speedTestBtnBg"
+    )
+    val buttonFg by animateColorAsState(
+        targetValue = if (st.isRunning) {
+            MaterialTheme.colorScheme.onErrorContainer
+        } else {
+            MaterialTheme.colorScheme.onPrimary
+        },
+        animationSpec = tween(220),
+        label = "speedTestBtnFg"
+    )
+
+    SubpageScaffold(title = strings.speedTestTitle, onBack = onBack) {
+        Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+            // 1. Hero Expressive Wavy Gauge Card
+            Surface(
+                shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp, bottomStart = 8.dp, bottomEnd = 8.dp),
+                color = MaterialTheme.colorScheme.surfaceContainerLow,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 20.dp, vertical = 20.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Surface(
+                            shape = CircleShape,
+                            color = MaterialTheme.colorScheme.surfaceContainerHigh
+                        ) {
+                            Text(
+                                text = phaseText,
+                                style = MaterialTheme.typography.labelMedium,
+                                fontWeight = FontWeight.SemiBold,
+                                color = if (st.phase == SpeedTestPhase.FAILED) {
+                                    MaterialTheme.colorScheme.error
+                                } else {
+                                    MaterialTheme.colorScheme.primary
+                                },
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+                            )
+                        }
+
+                        Surface(
+                            shape = CircleShape,
+                            color = if (isVpnActive) {
+                                MaterialTheme.colorScheme.primaryContainer
+                            } else {
+                                MaterialTheme.colorScheme.surfaceContainerHigh
+                            }
+                        ) {
+                            Text(
+                                text = if (isVpnActive) strings.speedTestViaVpn else strings.speedTestDirect,
+                                style = MaterialTheme.typography.labelMedium,
+                                fontWeight = FontWeight.SemiBold,
+                                color = if (isVpnActive) {
+                                    MaterialTheme.colorScheme.onPrimaryContainer
+                                } else {
+                                    MaterialTheme.colorScheme.onSurfaceVariant
+                                },
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+                            )
+                        }
+                    }
+
+                    Spacer(Modifier.height(14.dp))
+
+                    SpeedTestExpressiveGauge(
+                        speedMbps = st.liveSpeedMbps,
+                        isRunning = st.isRunning,
+                        unitLabel = strings.speedTestMbpsUnit,
+                        modifier = Modifier.size(230.dp)
+                    )
+
+                    Spacer(Modifier.height(10.dp))
+
+                    // Material 3 Expressive Wavy Indicator (matches the reference photo)
+                    SpeedTestWavyProgressLine(
+                        progress = st.progress,
+                        isRunning = st.isRunning,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
+            }
+
+            // 2. Metrics Row: Ping, Download, Upload
+            Surface(
+                shape = RoundedCornerShape(8.dp),
+                color = MaterialTheme.colorScheme.surfaceContainerLow,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(14.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    SpeedMetricCard(
+                        icon = Icons.Rounded.Speed,
+                        label = strings.pingLabel,
+                        value = st.pingMs?.let { "$it ${strings.pingMsSuffix}" } ?: "—",
+                        sub = st.jitterMs?.let { String.format(Locale.getDefault(), strings.speedTestJitterFmt, it) },
+                        modifier = Modifier.weight(1f)
+                    )
+                    SpeedMetricCard(
+                        icon = Icons.Rounded.ArrowDownward,
+                        label = strings.download,
+                        value = st.downloadMbps?.let { String.format(Locale.getDefault(), "%.1f", it) } ?: "—",
+                        sub = if (st.downloadMbps != null) strings.speedTestMbpsUnit else null,
+                        modifier = Modifier.weight(1f)
+                    )
+                    SpeedMetricCard(
+                        icon = Icons.Rounded.ArrowUpward,
+                        label = strings.upload,
+                        value = st.uploadMbps?.let { String.format(Locale.getDefault(), "%.1f", it) } ?: "—",
+                        sub = if (st.uploadMbps != null) strings.speedTestMbpsUnit else null,
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+            }
+
+            // 3. Provider (SIM card / ISP) + Speedtest.net Server Card (like Speedtest app)
+            Surface(
+                shape = RoundedCornerShape(8.dp),
+                color = MaterialTheme.colorScheme.surfaceContainerLow,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 14.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    // Provider row
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        val prov = st.provider
+                        Box(
+                            contentAlignment = Alignment.Center,
+                            modifier = Modifier
+                                .size(42.dp)
+                                .clip(CircleShape)
+                                .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+                        ) {
+                            Icon(
+                                imageVector = if (prov?.isMobile == true) Icons.Rounded.SimCard else Icons.Rounded.Wifi,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(20.dp)
+                            )
+                        }
+                        Spacer(Modifier.width(12.dp))
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = prov?.name ?: strings.speedTestProviderTitle,
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.SemiBold,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                            Text(
+                                text = buildString {
+                                    append(
+                                        if (prov?.isMobile == true) strings.speedTestMobileSim
+                                        else strings.speedTestWifiIsp
+                                    )
+                                    prov?.ip?.let { ip ->
+                                        append(" · ")
+                                        append(ip)
+                                    }
+                                },
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                        Surface(
+                            shape = CircleShape,
+                            color = MaterialTheme.colorScheme.surfaceContainerHigh
+                        ) {
+                            Text(
+                                text = if (prov?.isMobile == true) "SIM" else "ISP",
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp)
+                            )
+                        }
+                    }
+
+                    HorizontalDivider(color = MaterialTheme.colorScheme.surfaceContainerHigh)
+
+                    // Server row
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Box(
+                            contentAlignment = Alignment.Center,
+                            modifier = Modifier
+                                .size(42.dp)
+                                .clip(ScallopedCookieShape(9, 0.055f))
+                                .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.Public,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(20.dp)
+                            )
+                        }
+                        Spacer(Modifier.width(12.dp))
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = st.server?.sponsor?.ifBlank { "Speedtest.net" } ?: "Speedtest.net",
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.SemiBold,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                            Text(
+                                text = st.server?.let { srv ->
+                                    listOf(srv.name, srv.country).filter { it.isNotBlank() }.joinToString(", ")
+                                } ?: strings.speedTestSubtitle,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                    }
+                }
+            }
+
+            // 4. 0..10 Internet Rating Card on completion
+            val rating = st.ratingScore
+            AnimatedVisibility(visible = st.phase == SpeedTestPhase.COMPLETED && rating != null) {
+                if (rating != null) {
+                    val (scoreBg, scoreFg, verdictText) = when {
+                        rating >= 7.5 -> Triple(
+                            MaterialTheme.colorScheme.primary,
+                            MaterialTheme.colorScheme.onPrimary,
+                            strings.speedTestRateExcellent
+                        )
+                        rating >= 5.0 -> Triple(
+                            MaterialTheme.colorScheme.primaryContainer,
+                            MaterialTheme.colorScheme.onPrimaryContainer,
+                            strings.speedTestRateGood
+                        )
+                        rating >= 3.0 -> Triple(
+                            Color(0xFFF59E0B),
+                            Color(0xFF1F1600),
+                            strings.speedTestRateFair
+                        )
+                        else -> Triple(
+                            MaterialTheme.colorScheme.errorContainer,
+                            MaterialTheme.colorScheme.onErrorContainer,
+                            strings.speedTestRatePoor
+                        )
+                    }
+                    Surface(
+                        shape = RoundedCornerShape(8.dp),
+                        color = MaterialTheme.colorScheme.surfaceContainerLow,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 16.dp, vertical = 14.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Box(
+                                contentAlignment = Alignment.Center,
+                                modifier = Modifier
+                                    .size(54.dp)
+                                    .clip(ScallopedCookieShape(9, 0.06f))
+                                    .background(scoreBg)
+                            ) {
+                                Text(
+                                    text = String.format(Locale.getDefault(), "%.1f", rating),
+                                    style = MaterialTheme.typography.titleMedium,
+                                    fontSize = 18.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = scoreFg
+                                )
+                            }
+                            Spacer(Modifier.width(14.dp))
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = "${strings.speedTestRatingTitle} · ${String.format(Locale.getDefault(), "%.1f", rating)} / 10",
+                                    style = MaterialTheme.typography.titleSmall,
+                                    fontWeight = FontWeight.Bold
+                                )
+                                Spacer(Modifier.height(2.dp))
+                                Text(
+                                    text = verdictText,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    maxLines = 2
+                                )
+                                if (st.dataUsedBytes > 0L) {
+                                    Spacer(Modifier.height(3.dp))
+                                    Text(
+                                        text = String.format(
+                                            Locale.getDefault(),
+                                            strings.speedTestDataUsedFmt,
+                                            TrafficFormatter.formatBytes(st.dataUsedBytes)
+                                        ),
+                                        style = MaterialTheme.typography.labelSmall,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = MaterialTheme.colorScheme.primary
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            // 5. Morphing Expressive Action Button
+            Surface(
+                onClick = { if (st.isRunning) onStop() else onStart() },
+                shape = RoundedCornerShape(
+                    topStart = 8.dp,
+                    topEnd = 8.dp,
+                    bottomStart = buttonCorner,
+                    bottomEnd = buttonCorner
+                ),
+                color = buttonBg,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(58.dp)
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxSize(),
+                    horizontalArrangement = Arrangement.Center,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Icon(
+                        imageVector = if (st.isRunning) Icons.Rounded.Stop else Icons.Rounded.PlayArrow,
+                        contentDescription = null,
+                        tint = buttonFg,
+                        modifier = Modifier.size(22.dp)
+                    )
+                    Spacer(Modifier.width(8.dp))
+                    Text(
+                        text = when {
+                            st.isRunning -> strings.speedTestStop
+                            st.phase == SpeedTestPhase.COMPLETED -> strings.speedTestRetry
+                            else -> strings.speedTestStart
+                        },
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = buttonFg
+                    )
+                }
+            }
+
+            // 6. Test History + Summary Stats (Average Speeds & Total MB/GB Spent)
+            val history = uiState.speedTestHistory
+            if (history.isNotEmpty()) {
+                Spacer(Modifier.height(14.dp))
+                val totalSpentBytes = remember(history) { history.sumOf { it.dataUsedBytes.coerceAtLeast(0L) } }
+                val avgDl = remember(history) { history.map { it.downloadMbps }.average() }
+                val avgUl = remember(history) { history.map { it.uploadMbps }.average() }
+                val dateTimeFmt = remember { SimpleDateFormat("dd.MM HH:mm", Locale.getDefault()) }
+
+                Surface(
+                    shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp, bottomStart = 6.dp, bottomEnd = 6.dp),
+                    color = MaterialTheme.colorScheme.surfaceContainerLow,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(
+                        modifier = Modifier.padding(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = "${strings.speedTestHistoryTitle} (${history.size})",
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.Bold
+                            )
+                            Surface(
+                                onClick = onClearHistory,
+                                shape = CircleShape,
+                                color = MaterialTheme.colorScheme.surfaceContainerHigh
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.DeleteOutline,
+                                        contentDescription = null,
+                                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        modifier = Modifier.size(15.dp)
+                                    )
+                                    Text(
+                                        text = strings.reset,
+                                        style = MaterialTheme.typography.labelSmall,
+                                        fontWeight = FontWeight.Medium,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                            }
+                        }
+
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            SpeedMetricCard(
+                                icon = Icons.Rounded.ArrowDownward,
+                                label = strings.download,
+                                value = String.format(Locale.getDefault(), "%.1f", avgDl),
+                                sub = "avg ${strings.speedTestMbpsUnit}",
+                                modifier = Modifier.weight(1f)
+                            )
+                            SpeedMetricCard(
+                                icon = Icons.Rounded.ArrowUpward,
+                                label = strings.upload,
+                                value = String.format(Locale.getDefault(), "%.1f", avgUl),
+                                sub = "avg ${strings.speedTestMbpsUnit}",
+                                modifier = Modifier.weight(1f)
+                            )
+                            SpeedMetricCard(
+                                icon = Icons.Rounded.BarChart,
+                                label = strings.speedTestTotalSpentLabel,
+                                value = TrafficFormatter.formatBytes(totalSpentBytes),
+                                sub = strings.speedTestTotalSpentLabel,
+                                modifier = Modifier.weight(1f)
+                            )
+                        }
+                    }
+                }
+
+                history.forEachIndexed { idx, item ->
+                    val entryShape = if (idx == history.lastIndex) {
+                        RoundedCornerShape(topStart = 6.dp, topEnd = 6.dp, bottomStart = 24.dp, bottomEnd = 24.dp)
+                    } else {
+                        RoundedCornerShape(6.dp)
+                    }
+                    SpeedTestHistoryRow(
+                        entry = item,
+                        formattedTime = dateTimeFmt.format(Date(item.timestampMs)),
+                        shape = entryShape
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun SpeedTestHistoryRow(
+    entry: SpeedTestHistoryEntry,
+    formattedTime: String,
+    shape: RoundedCornerShape
+) {
+    val strings = LocalStrings.current
+    Surface(
+        shape = shape,
+        color = MaterialTheme.colorScheme.surfaceContainerLow,
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Box(
+                contentAlignment = Alignment.Center,
+                modifier = Modifier
+                    .size(40.dp)
+                    .clip(ScallopedCookieShape(9, 0.055f))
+                    .background(MaterialTheme.colorScheme.primaryContainer)
+            ) {
+                Text(
+                    text = String.format(Locale.getDefault(), "%.1f", entry.ratingScore),
+                    style = MaterialTheme.typography.labelLarge,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onPrimaryContainer
+                )
+            }
+            Spacer(Modifier.width(12.dp))
+            Column(modifier = Modifier.weight(1f)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = buildString {
+                            append(entry.providerName.ifBlank { "Speedtest.net" })
+                            if (entry.serverName.isNotBlank()) {
+                                append(" → ")
+                                append(entry.serverName)
+                            }
+                        },
+                        style = MaterialTheme.typography.bodyMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f)
+                    )
+                    Spacer(Modifier.width(6.dp))
+                    Text(
+                        text = formattedTime,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                Spacer(Modifier.height(3.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = String.format(
+                            Locale.getDefault(),
+                            "↓ %.1f · ↑ %.1f %s%s",
+                            entry.downloadMbps,
+                            entry.uploadMbps,
+                            strings.speedTestMbpsUnit,
+                            entry.pingMs?.let { " · $it ${strings.pingMsSuffix}" }.orEmpty()
+                        ),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f)
+                    )
+                    if (entry.dataUsedBytes > 0L) {
+                        Spacer(Modifier.width(6.dp))
+                        Surface(
+                            shape = CircleShape,
+                            color = MaterialTheme.colorScheme.surfaceContainerHigh
+                        ) {
+                            Text(
+                                text = TrafficFormatter.formatBytes(entry.dataUsedBytes),
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = FontWeight.Medium,
+                                color = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun SpeedTestExpressiveGauge(
+    speedMbps: Double,
+    isRunning: Boolean,
+    unitLabel: String,
+    modifier: Modifier = Modifier
+) {
+    // Non-linear scale (0 -> 10 -> 50 -> 150 -> 500 Mbps) matching Ookla feel
+    val targetNorm = remember(speedMbps) {
+        val v = speedMbps.coerceAtLeast(0.0)
+        when {
+            v <= 10.0 -> (v / 10.0) * 0.25
+            v <= 50.0 -> 0.25 + ((v - 10.0) / 40.0) * 0.25
+            v <= 150.0 -> 0.50 + ((v - 50.0) / 100.0) * 0.25
+            v <= 500.0 -> 0.75 + ((v - 150.0) / 350.0) * 0.25
+            else -> 1.0
+        }.toFloat().coerceIn(0f, 1f)
+    }
+
+    val animatedNorm by animateFloatAsState(
+        targetValue = targetNorm,
+        animationSpec = spring(dampingRatio = 0.72f, stiffness = Spring.StiffnessLow),
+        label = "gaugeNeedle"
+    )
+
+    val phase = if (isRunning) {
+        rememberInfiniteTransition(label = "gaugeWavePhase").animateFloat(
+            initialValue = 0f,
+            targetValue = (2.0 * PI).toFloat(),
+            animationSpec = infiniteRepeatable(
+                animation = tween(durationMillis = 1000, easing = LinearEasing),
+                repeatMode = RepeatMode.Restart
+            ),
+            label = "gaugeWaveAngle"
+        ).value
+    } else 0f
+
+    val trackColor = MaterialTheme.colorScheme.surfaceContainerHighest
+    val primaryColor = MaterialTheme.colorScheme.primary
+    val hubBg = MaterialTheme.colorScheme.primaryContainer
+    val formattedSpeed = remember(speedMbps) {
+        String.format(Locale.getDefault(), if (speedMbps >= 100.0) "%.0f" else "%.1f", speedMbps)
+    }
+
+    Box(
+        contentAlignment = Alignment.Center,
+        modifier = modifier
+    ) {
+        Canvas(modifier = Modifier.fillMaxSize()) {
+            val strokeTrackPx = 10.dp.toPx()
+            val strokeWavePx = 5.dp.toPx()
+            val radius = (size.minDimension / 2f) - 18.dp.toPx()
+            val cx = size.width / 2f
+            val cy = size.height / 2f
+            val startDeg = 145f
+            val sweepTotalDeg = 250f
+
+            // Background rounded track
+            drawArc(
+                color = trackColor,
+                startAngle = startDeg,
+                sweepAngle = sweepTotalDeg,
+                useCenter = false,
+                topLeft = Offset(cx - radius, cy - radius),
+                size = androidx.compose.ui.geometry.Size(radius * 2f, radius * 2f),
+                style = Stroke(width = strokeTrackPx, cap = StrokeCap.Round)
+            )
+
+            // Active Material 3 Expressive Wavy Arc
+            val activeFraction = animatedNorm.coerceAtLeast(if (isRunning) 0.03f else 0f)
+            if (activeFraction > 0.005f) {
+                val activeSweep = sweepTotalDeg * activeFraction
+                val wavePath = Path()
+                val steps = 110
+                val waveAmp = 3.8.dp.toPx()
+                val waveFreq = 18f
+                for (i in 0..steps) {
+                    val t = i / steps.toFloat()
+                    val deg = startDeg + activeSweep * t
+                    val rad = Math.toRadians(deg.toDouble())
+                    val ripple = waveAmp * sin((t * activeFraction * waveFreq * 2.0 * PI).toFloat() - phase)
+                    val r = radius + ripple
+                    val x = cx + r * cos(rad).toFloat()
+                    val y = cy + r * sin(rad).toFloat()
+                    if (i == 0) wavePath.moveTo(x, y) else wavePath.lineTo(x, y)
+                }
+                drawPath(
+                    path = wavePath,
+                    color = primaryColor,
+                    style = Stroke(width = strokeWavePx, cap = StrokeCap.Round)
+                )
+            }
+
+            // Expressive Speedometer Needle (стрелка) with wavy wave tail / tip
+            val needleDeg = startDeg + sweepTotalDeg * animatedNorm
+            val needleRad = Math.toRadians(needleDeg.toDouble())
+            val innerStart = 20.dp.toPx()
+            val needleLen = radius - 14.dp.toPx()
+            val startPt = Offset(
+                cx + innerStart * cos(needleRad).toFloat(),
+                cy + innerStart * sin(needleRad).toFloat()
+            )
+            val tipPt = Offset(
+                cx + needleLen * cos(needleRad).toFloat(),
+                cy + needleLen * sin(needleRad).toFloat()
+            )
+            drawLine(
+                color = primaryColor,
+                start = startPt,
+                end = tipPt,
+                strokeWidth = 5.dp.toPx(),
+                cap = StrokeCap.Round
+            )
+            drawCircle(
+                color = primaryColor,
+                radius = 5.dp.toPx(),
+                center = tipPt
+            )
+        }
+
+        // Scalloped Center Hub + Live Speed Readout below hub
+        Box(
+            modifier = Modifier
+                .size(28.dp)
+                .graphicsLayer { rotationZ = if (isRunning) (phase * 57.3f) else 0f }
+                .clip(ScallopedCookieShape(9, 0.07f))
+                .background(hubBg)
+                .border(2.dp, primaryColor, ScallopedCookieShape(9, 0.07f))
+        )
+
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .padding(bottom = 12.dp)
+        ) {
+            Text(
+                text = formattedSpeed,
+                style = MaterialTheme.typography.headlineMedium,
+                fontSize = 30.sp,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.onSurface
+            )
+            Text(
+                text = unitLabel,
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+    }
+}
+
+@Composable
+private fun SpeedTestWavyProgressLine(
+    progress: Float,
+    isRunning: Boolean,
+    modifier: Modifier = Modifier
+) {
+    val animatedProgress by animateFloatAsState(
+        targetValue = progress.coerceIn(0f, 1f),
+        animationSpec = tween(180),
+        label = "speedWavyProgress"
+    )
+    val phase = if (isRunning) {
+        rememberInfiniteTransition(label = "speedWavyLine").animateFloat(
+            initialValue = 0f,
+            targetValue = (2.0 * PI).toFloat(),
+            animationSpec = infiniteRepeatable(
+                animation = tween(durationMillis = 950, easing = LinearEasing),
+                repeatMode = RepeatMode.Restart
+            ),
+            label = "speedWavyLinePhase"
+        ).value
+    } else 0f
+
+    val trackColor = MaterialTheme.colorScheme.surfaceContainerHighest
+    val waveColor = MaterialTheme.colorScheme.primary
+
+    Canvas(
+        modifier = modifier
+            .height(20.dp)
+            .padding(horizontal = 4.dp)
+    ) {
+        val midY = size.height / 2f
+        val strokePx = 4.dp.toPx()
+        val gapPx = 8.dp.toPx()
+
+        if (!isRunning && animatedProgress <= 0.01f) {
+            drawLine(
+                color = trackColor,
+                start = Offset(0f, midY),
+                end = Offset(size.width, midY),
+                strokeWidth = strokePx,
+                cap = StrokeCap.Round
+            )
+            return@Canvas
+        }
+
+        val waveStart = if (isRunning && animatedProgress <= 0.12f) size.width * 0.30f else 0f
+        val waveEnd = if (isRunning && animatedProgress <= 0.12f) {
+            size.width
+        } else {
+            (size.width * animatedProgress).coerceIn(12.dp.toPx(), size.width)
+        }
+
+        if (waveStart > gapPx) {
+            drawLine(
+                color = trackColor,
+                start = Offset(0f, midY),
+                end = Offset(waveStart - gapPx, midY),
+                strokeWidth = strokePx,
+                cap = StrokeCap.Round
+            )
+        }
+
+        if (waveEnd + gapPx < size.width) {
+            drawLine(
+                color = trackColor,
+                start = Offset(waveEnd + gapPx, midY),
+                end = Offset(size.width, midY),
+                strokeWidth = strokePx,
+                cap = StrokeCap.Round
+            )
+        }
+
+        val path = Path()
+        val amplitude = 4.6.dp.toPx()
+        val wavelength = 30.dp.toPx()
+        val steps = 96
+        for (i in 0..steps) {
+            val t = i / steps.toFloat()
+            val x = waveStart + (waveEnd - waveStart) * t
+            val y = midY + amplitude * sin(((x - waveStart) / wavelength) * (2.0 * PI).toFloat() - phase)
+            if (i == 0) path.moveTo(x, y) else path.lineTo(x, y)
+        }
+        drawPath(
+            path = path,
+            color = waveColor,
+            style = Stroke(width = strokePx, cap = StrokeCap.Round)
+        )
+    }
+}
+
+@Composable
+private fun SpeedMetricCard(
+    icon: ImageVector,
+    label: String,
+    value: String,
+    sub: String?,
+    modifier: Modifier = Modifier
+) {
+    Surface(
+        shape = RoundedCornerShape(18.dp),
+        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+        modifier = modifier
+    ) {
+        Column(
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp)
+        ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.size(18.dp)
+            )
+            Text(
+                text = value,
+                style = MaterialTheme.typography.titleMedium,
+                fontSize = 18.sp,
+                fontWeight = FontWeight.Bold,
+                maxLines = 1
+            )
+            Text(
+                text = sub ?: label,
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+    }
+}
