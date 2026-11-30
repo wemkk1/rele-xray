@@ -11,11 +11,39 @@ pub const API_PORT: u16 = 10085;
 pub struct RoutingOptions {
     pub bypass_ru: bool,
     pub bypass_cn: bool,
+    pub block_ads: bool,
 }
 
 impl RoutingOptions {
     pub fn has_bypass(self) -> bool {
-        self.bypass_ru || self.bypass_cn
+        self.bypass_ru || self.bypass_cn || self.block_ads
+    }
+}
+
+fn append_adblock_rules(rules: &mut Vec<Value>, opts: RoutingOptions) {
+    if opts.block_ads {
+        rules.push(json!({
+            "type": "field",
+            "domain": [
+                "domain:doubleclick.net",
+                "domain:googlesyndication.com",
+                "domain:googleadservices.com",
+                "domain:adservice.google.com",
+                "domain:google-analytics.com",
+                "domain:app-measurement.com",
+                "domain:mc.yandex.ru",
+                "domain:an.yandex.ru",
+                "domain:ads.vk.com",
+                "domain:top-fwz10.mail.ru",
+                "domain:adjust.com",
+                "domain:appsflyer.com",
+                "domain:branch.io",
+                "domain:mixpanel.com",
+                "domain:amplitude.com",
+                "domain:ads.tiktok.com"
+            ],
+            "outboundTag": "block"
+        }));
     }
 }
 
@@ -412,6 +440,7 @@ fn build_xray_config_internal(
             "inboundTag": ["api-in"],
             "outboundTag": "api"
         })];
+        append_adblock_rules(&mut rules, routing_opts);
         append_geo_bypass_rules(&mut rules, routing_opts, "direct");
         if routing_opts.has_bypass() {
             rules.push(json!({
@@ -733,6 +762,7 @@ fn patch_raw_xray_json_for_android(
         }));
     }
     if include_full_services && routing_opts.has_bypass() {
+        append_adblock_rules(&mut new_rules, routing_opts);
         append_geo_bypass_rules(&mut new_rules, routing_opts, &direct_tag);
     }
 
@@ -1398,6 +1428,7 @@ mod tests {
             RoutingOptions {
                 bypass_ru: true,
                 bypass_cn: true,
+                block_ads: false,
             },
         )
         .unwrap();

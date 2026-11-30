@@ -58,6 +58,7 @@ class PreferencesManager(private val context: Context) {
         val PING_TEST_URL = stringPreferencesKey("ping_test_url")
         val TUN_ENABLED = booleanPreferencesKey("tun_enabled")
         val BYPASS_RU_TRAFFIC = booleanPreferencesKey("bypass_ru_traffic")
+        val BLOCK_ADS = booleanPreferencesKey("block_ads")
         val DNS_PROVIDER = stringPreferencesKey("dns_provider")
         val BYPASS_CN_TRAFFIC = booleanPreferencesKey("bypass_cn_traffic")
         val PER_APP_MODE = stringPreferencesKey("per_app_mode")
@@ -148,6 +149,7 @@ class PreferencesManager(private val context: Context) {
                 ?: "https://www.gstatic.com/generate_204",
             tunEnabled = prefs[Keys.TUN_ENABLED] ?: true,
             bypassRuTraffic = prefs[Keys.BYPASS_RU_TRAFFIC] ?: false,
+            blockAds = prefs[Keys.BLOCK_ADS] ?: false,
             dnsProvider = runCatching {
                 com.veyro.vpn.domain.model.DnsProvider.valueOf(
                     prefs[Keys.DNS_PROVIDER] ?: com.veyro.vpn.domain.model.DnsProvider.CLOUDFLARE.name
@@ -325,6 +327,10 @@ class PreferencesManager(private val context: Context) {
 
     suspend fun setBypassRuTraffic(enabled: Boolean) {
         context.dataStore.edit { it[Keys.BYPASS_RU_TRAFFIC] = enabled }
+    }
+
+    suspend fun setBlockAds(enabled: Boolean) {
+        context.dataStore.edit { it[Keys.BLOCK_ADS] = enabled }
     }
 
     suspend fun setDnsProvider(provider: com.veyro.vpn.domain.model.DnsProvider) {

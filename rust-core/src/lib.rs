@@ -235,6 +235,7 @@ pub extern "system" fn Java_com_veyro_vpn_native_VeyroCore_buildXrayConfigWithRo
     api_port: jint,
     bypass_ru: jboolean,
     bypass_cn: jboolean,
+    block_ads: jboolean,
 ) -> jni::sys::jstring {
     let server_str: String = env.get_string(&server_json).map(Into::into).unwrap_or_default();
     let Ok(server) = serde_json::from_str::<ServerConfig>(&server_str) else {
@@ -246,6 +247,7 @@ pub extern "system" fn Java_com_veyro_vpn_native_VeyroCore_buildXrayConfigWithRo
     let opts = RoutingOptions {
         bypass_ru: bypass_ru != JNI_FALSE,
         bypass_cn: bypass_cn != JNI_FALSE,
+        block_ads: block_ads != JNI_FALSE,
     };
     let json = build_xray_config_with_routing(&server, enable_tun != JNI_FALSE, s_port, h_port, a_port, opts)
         .unwrap_or_default();
@@ -352,6 +354,7 @@ pub extern "system" fn Java_com_veyro_vpn_native_VeyroCore_buildXrayBalancerConf
     api_port: jint,
     bypass_ru: jboolean,
     bypass_cn: jboolean,
+    block_ads: jboolean,
 ) -> jni::sys::jstring {
     let members_str: String = env.get_string(&members_json).map(Into::into).unwrap_or_default();
     let Ok(members) = serde_json::from_str::<Vec<ServerConfig>>(&members_str) else {
@@ -371,6 +374,7 @@ pub extern "system" fn Java_com_veyro_vpn_native_VeyroCore_buildXrayBalancerConf
     let opts = RoutingOptions {
         bypass_ru: bypass_ru != JNI_FALSE,
         bypass_cn: bypass_cn != JNI_FALSE,
+        block_ads: block_ads != JNI_FALSE,
     };
     let json = build_xray_balancer_config_with_routing(
         &members,

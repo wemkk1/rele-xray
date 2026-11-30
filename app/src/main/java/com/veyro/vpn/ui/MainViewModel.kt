@@ -55,6 +55,11 @@ data class InstalledAppInfo(
     val icon: ImageBitmap? = null
 )
 
+data class AppUpdateInfo(
+    val version: String,
+    val releaseUrl: String
+)
+
 data class MainUiState(
     val vpnStatus: VpnStatus = VpnStatus.DISCONNECTED,
     val trafficStats: TrafficStats = TrafficStats(),
@@ -72,6 +77,7 @@ data class MainUiState(
     val speedTestState: SpeedTestState = SpeedTestState(),
     val speedTestHistory: List<SpeedTestHistoryEntry> = emptyList(),
     val externalIp: String? = null,
+    val availableUpdate: AppUpdateInfo? = null,
     val banner: ExpressiveBanner? = null
 )
 
@@ -89,6 +95,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private val installedApps = MutableStateFlow<List<InstalledAppInfo>>(emptyList())
     private val speedTestState = MutableStateFlow(SpeedTestState())
     private val externalIp = MutableStateFlow<String?>(null)
+    private val availableUpdate = MutableStateFlow<AppUpdateInfo?>(null)
     private var ipFetchJob: Job? = null
     private var speedTestJob: Job? = null
     private val _pendingAutoConnectServerId = MutableStateFlow<String?>(null)
@@ -98,6 +105,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch {
             repository.getSettings() // ensures HWID is generated once
             xrayVersion.value = repository.getXrayVersion()
+            checkForAppUpdate()
             runAppOpenActions()
         }
         viewModelScope.launch {
@@ -150,6 +158,87 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 }
             }
         }
+    }
+
+    fun checkForUpdatesManual() {
+        viewModelScope.launch(Dispatchers.IO) {
+            val info = runCatching {
+                val url = java.net.URL("https://api.github.com/repos/wemkk1/veyro-xray/releases/latest")
+                val conn = (url.openConnection() as javax.net.ssl.HttpsURLConnection).apply {
+                    connectTimeout = 5000
+                    readTimeout = 5000
+                    setRequestProperty("Accept", "application/vnd.github+json")
+                    setRequestProperty("User-Agent", "Veyro-Android")
+                }
+                val body = conn.inputStream.bufferedReader().use { it.readText() }
+                val root = org.json.JSONObject(body)
+                val tag = root.optString("tag_name", "").trim().removePrefix("v").removePrefix("V")
+                val htmlUrl = root.optString("html_url", "").trim()
+                if (tag.isNotEmpty() &&
+                    htmlUrl.startsWith("https://github.com/wemkk1/veyro-xray/releases/") &&
+                    compareVersions(tag, com.veyro.vpn.BuildConfig.VERSION_NAME) > 0
+                ) {
+                    AppUpdateInfo(version = tag, releaseUrl = htmlUrl)
+                } else {
+                    null
+                }
+            }.getOrNull()
+            if (info != null) {
+                availableUpdate.value = info
+                transientBanner.value = ExpressiveBanner(
+                    id = nextBannerId++,
+                    kind = BannerKind.INFO,
+                    text = "Доступно обновление v${info.version}"
+                )
+            } else {
+                transientBanner.value = ExpressiveBanner(
+                    id = nextBannerId++,
+                    kind = BannerKind.INFO,
+                    text = "Установлена последняя версия (${com.veyro.vpn.BuildConfig.VERSION_NAME})"
+                )
+            }
+        }
+    }
+
+    private fun checkForAppUpdate() {
+        viewModelScope.launch(Dispatchers.IO) {
+            val info = runCatching {
+                val url = java.net.URL("https://api.github.com/repos/wemkk1/veyro-xray/releases/latest")
+                val conn = (url.openConnection() as javax.net.ssl.HttpsURLConnection).apply {
+                    connectTimeout = 5000
+                    readTimeout = 5000
+                    setRequestProperty("Accept", "application/vnd.github+json")
+                    setRequestProperty("User-Agent", "Veyro-Android")
+                }
+                val body = conn.inputStream.bufferedReader().use { it.readText() }
+                val root = org.json.JSONObject(body)
+                val tag = root.optString("tag_name", "").trim().removePrefix("v").removePrefix("V")
+                val htmlUrl = root.optString("html_url", "").trim()
+                if (tag.isNotEmpty() &&
+                    htmlUrl.startsWith("https://github.com/wemkk1/veyro-xray/releases/") &&
+                    compareVersions(tag, com.veyro.vpn.BuildConfig.VERSION_NAME) > 0
+                ) {
+                    AppUpdateInfo(version = tag, releaseUrl = htmlUrl)
+                } else {
+                    null
+                }
+            }.getOrNull()
+            if (info != null) {
+                availableUpdate.value = info
+            }
+        }
+    }
+
+    private fun compareVersions(a: String, b: String): Int {
+        val pa = a.substringBefore('-').split('.').map { it.toIntOrNull() ?: 0 }
+        val pb = b.substringBefore('-').split('.').map { it.toIntOrNull() ?: 0 }
+        val maxLen = maxOf(pa.size, pb.size)
+        for (i in 0 until maxLen) {
+            val va = pa.getOrElse(i) { 0 }
+            val vb = pb.getOrElse(i) { 0 }
+            if (va != vb) return va.compareTo(vb)
+        }
+        return 0
     }
 
     private suspend fun runAppOpenActions() {
@@ -228,8 +317,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         repoFlow,
         statusFlow,
         metaFlow,
-        externalIp
-    ) { repo, vpn, loading, ip ->
+        combine(externalIp, availableUpdate) { ip, upd -> ip to upd }
+    ) { repo, vpn, loading, ipAndUpd ->
+        val (ip, upd) = ipAndUpd
         val (status, stats, vpnError) = vpn
         val selected = repo.servers.firstOrNull { it.id == repo.selectedId } ?: repo.servers.firstOrNull()
         val mergedStats = if (status == VpnStatus.DISCONNECTED) {
@@ -260,6 +350,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             speedTestState = loading.speedTestState,
             speedTestHistory = repo.speedTestHistory,
             externalIp = ip,
+            availableUpdate = upd,
             banner = activeBanner
         )
     }.stateIn(
@@ -615,6 +706,13 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     fun setBypassRuTraffic(enabled: Boolean) {
         viewModelScope.launch {
             repository.setBypassRuTraffic(enabled)
+            restartTunnelIfConnected()
+        }
+    }
+
+    fun setBlockAds(enabled: Boolean) {
+        viewModelScope.launch {
+            repository.setBlockAds(enabled)
             restartTunnelIfConnected()
         }
     }

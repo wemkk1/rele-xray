@@ -23,7 +23,8 @@ object VeyroCore {
         httpPort: Int,
         apiPort: Int,
         bypassRu: Boolean,
-        bypassCn: Boolean
+        bypassCn: Boolean,
+        blockAds: Boolean = false
     ): String
 
     external fun buildXrayPingConfig(serverJson: String): String
@@ -51,7 +52,8 @@ object VeyroCore {
         httpPort: Int,
         apiPort: Int,
         bypassRu: Boolean,
-        bypassCn: Boolean
+        bypassCn: Boolean,
+        blockAds: Boolean = false
     ): String
 
     external fun fetchAndParseSubscriptionWithHeaders(

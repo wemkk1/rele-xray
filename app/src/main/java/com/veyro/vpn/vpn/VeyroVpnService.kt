@@ -179,7 +179,8 @@ class VeyroVpnService : VpnService() {
                     httpPort = httpPort,
                     apiPort = apiPort,
                     bypassRu = settings.bypassRuTraffic,
-                    bypassCn = settings.bypassCnTraffic
+                    bypassCn = settings.bypassCnTraffic,
+                    blockAds = settings.blockAds
                 )
             } else {
                 val serverJson = json.encodeToString(server)
@@ -190,7 +191,8 @@ class VeyroVpnService : VpnService() {
                     httpPort = httpPort,
                     apiPort = apiPort,
                     bypassRu = settings.bypassRuTraffic,
-                    bypassCn = settings.bypassCnTraffic
+                    bypassCn = settings.bypassCnTraffic,
+                    blockAds = settings.blockAds
                 )
             }
             if (xrayConfigJson.isBlank()) {

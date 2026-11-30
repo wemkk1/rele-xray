@@ -313,7 +313,8 @@ class MainActivity : ComponentActivity() {
                                         uiState = uiState,
                                         onToggleVpn = toggleVpn,
                                         onNavigateToServers = { selectedTab = 1 },
-                                        onScanQr = launchQrScanner
+                                        onScanQr = launchQrScanner,
+                                        onOpenUrl = openExternalUrl
                                     )
 
                                     1 -> ServersScreen(
@@ -348,6 +349,7 @@ class MainActivity : ComponentActivity() {
                                         onSetTunEnabled = viewModel::setTunEnabled,
                                         onSetDnsProvider = viewModel::setDnsProvider,
                                         onSetBypassRuTraffic = viewModel::setBypassRuTraffic,
+                                        onSetBlockAds = viewModel::setBlockAds,
                                         onSetBypassCnTraffic = viewModel::setBypassCnTraffic,
                                         onSetPerAppMode = viewModel::setPerAppMode,
                                         onOpenAppsPicker = viewModel::loadInstalledAppsIfNeeded,
@@ -359,6 +361,7 @@ class MainActivity : ComponentActivity() {
                                         onSetBlurMode = viewModel::setBlurMode,
                                         onSetUserAgent = viewModel::setUserAgent,
                                         onOpenUrl = openExternalUrl,
+                                        onCheckUpdates = viewModel::checkForUpdatesManual,
                                         onResetTraffic = viewModel::resetTotalTraffic,
                                         onStartSpeedTest = viewModel::startSpeedTest,
                                         onStopSpeedTest = viewModel::stopSpeedTest,

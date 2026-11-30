@@ -169,6 +169,7 @@ fun SettingsScreen(
     onSetTunEnabled: (Boolean) -> Unit,
     onSetDnsProvider: (com.veyro.vpn.domain.model.DnsProvider) -> Unit,
     onSetBypassRuTraffic: (Boolean) -> Unit,
+    onSetBlockAds: (Boolean) -> Unit = {},
     onSetBypassCnTraffic: (Boolean) -> Unit,
     onSetPerAppMode: (PerAppMode) -> Unit,
     onOpenAppsPicker: () -> Unit,
@@ -180,6 +181,7 @@ fun SettingsScreen(
     onSetBlurMode: (AppBlurMode) -> Unit,
     onSetUserAgent: (String) -> Unit,
     onOpenUrl: (String) -> Unit,
+    onCheckUpdates: () -> Unit = {},
     onResetTraffic: () -> Unit,
     onStartSpeedTest: () -> Unit = {},
     onStopSpeedTest: () -> Unit = {},
@@ -270,6 +272,7 @@ fun SettingsScreen(
                 onSetTunEnabled = onSetTunEnabled,
                 onSetDnsProvider = onSetDnsProvider,
                 onSetBypassRuTraffic = onSetBypassRuTraffic,
+                onSetBlockAds = onSetBlockAds,
                 onSetBypassCnTraffic = onSetBypassCnTraffic,
                 onSetPerAppMode = onSetPerAppMode,
                 onOpenAppsPage = {
@@ -283,6 +286,7 @@ fun SettingsScreen(
             SettingsPage.ABOUT -> AboutSettingsPage(
                 uiState = uiState,
                 onOpenUrl = onOpenUrl,
+                onCheckUpdates = onCheckUpdates,
                 onBack = { currentPage = SettingsPage.ROOT }
             )
 
@@ -1236,6 +1240,7 @@ private fun XraySettingsPage(
     onSetTunEnabled: (Boolean) -> Unit,
     onSetDnsProvider: (com.veyro.vpn.domain.model.DnsProvider) -> Unit,
     onSetBypassRuTraffic: (Boolean) -> Unit,
+    onSetBlockAds: (Boolean) -> Unit = {},
     onSetBypassCnTraffic: (Boolean) -> Unit,
     onSetPerAppMode: (PerAppMode) -> Unit,
     onOpenAppsPage: () -> Unit,
@@ -1526,6 +1531,31 @@ private fun XraySettingsPage(
                             onCheckedChange = onSetBypassCnTraffic
                         )
                     }
+
+                    HorizontalDivider(modifier = Modifier.padding(vertical = 12.dp))
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "Блокировка рекламы (AdBlock)",
+                                style = MaterialTheme.typography.bodyLarge,
+                                fontWeight = FontWeight.Medium
+                            )
+                            Text(
+                                text = "Резать рекламу и трекеры на уровне Xray",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        Spacer(Modifier.width(12.dp))
+                        Switch(
+                            checked = settings.blockAds,
+                            onCheckedChange = onSetBlockAds
+                        )
+                    }
                 }
             }
 
@@ -1680,6 +1710,7 @@ private fun XraySettingsPage(
 private fun AboutSettingsPage(
     uiState: MainUiState,
     onOpenUrl: (String) -> Unit,
+    onCheckUpdates: () -> Unit,
     onBack: () -> Unit
 ) {
     val strings = LocalStrings.current
@@ -1761,6 +1792,55 @@ private fun AboutSettingsPage(
                             TelegramLogo(
                                 tint = MaterialTheme.colorScheme.onPrimaryContainer,
                                 modifier = Modifier.size(19.dp)
+                            )
+                        }
+                    }
+                }
+            }
+            Surface(
+                onClick = {
+                    val upd = uiState.availableUpdate
+                    if (upd != null) onOpenUrl(upd.releaseUrl) else onCheckUpdates()
+                },
+                shape = RoundedCornerShape(6.dp),
+                color = MaterialTheme.colorScheme.surfaceContainerLow,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 18.dp, vertical = 16.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = "Проверить обновления",
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Medium
+                        )
+                        Spacer(Modifier.height(3.dp))
+                        Text(
+                            text = uiState.availableUpdate?.let { "Доступно: v${it.version}" }
+                                ?: "GitHub Releases • v${BuildConfig.VERSION_NAME}",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = if (uiState.availableUpdate != null) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                            fontWeight = FontWeight.Medium
+                        )
+                    }
+                    Surface(
+                        shape = CircleShape,
+                        color = if (uiState.availableUpdate != null) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.primaryContainer
+                    ) {
+                        Box(
+                            contentAlignment = Alignment.Center,
+                            modifier = Modifier.size(38.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.ArrowUpward,
+                                contentDescription = "Проверить обновления",
+                                tint = if (uiState.availableUpdate != null) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onPrimaryContainer,
+                                modifier = Modifier.size(18.dp)
                             )
                         }
                     }

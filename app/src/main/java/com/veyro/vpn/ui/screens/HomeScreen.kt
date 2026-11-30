@@ -80,6 +80,7 @@ fun HomeScreen(
     onToggleVpn: () -> Unit,
     onNavigateToServers: () -> Unit,
     onScanQr: () -> Unit,
+    onOpenUrl: (String) -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val strings = LocalStrings.current
@@ -157,6 +158,8 @@ fun HomeScreen(
             uploadSpeedBps = uiState.trafficStats.uploadSpeedBytesPerSec,
             selectedServer = uiState.selectedServer,
             externalIp = uiState.externalIp,
+            availableUpdate = uiState.availableUpdate,
+            onOpenUrl = onOpenUrl,
             onToggleVpn = onToggleVpn
         )
 
@@ -220,6 +223,8 @@ private fun VeyroHeroStatusCard(
     uploadSpeedBps: Long,
     selectedServer: ServerConfig?,
     externalIp: String?,
+    availableUpdate: com.veyro.vpn.ui.AppUpdateInfo?,
+    onOpenUrl: (String) -> Unit,
     onToggleVpn: () -> Unit
 ) {
     val strings = LocalStrings.current
@@ -362,13 +367,42 @@ private fun VeyroHeroStatusCard(
 
             Spacer(Modifier.height(14.dp))
 
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
                 if (status == VpnStatus.CONNECTED && connectedSinceMs > 0L) {
                     val elapsed = (nowMs - connectedSinceMs).coerceAtLeast(0L)
                     MetaBadge(text = TrafficFormatter.formatDuration(elapsed))
                 }
                 if (!externalIp.isNullOrBlank()) {
                     MetaBadge(text = externalIp)
+                }
+                if (availableUpdate != null) {
+                    Surface(
+                        onClick = { onOpenUrl(availableUpdate.releaseUrl) },
+                        shape = CircleShape,
+                        color = MaterialTheme.colorScheme.primary
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(5.dp),
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.ArrowUpward,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.onPrimary,
+                                modifier = Modifier.size(13.dp)
+                            )
+                            Text(
+                                text = "Обновить",
+                                style = MaterialTheme.typography.labelMedium,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.onPrimary
+                            )
+                        }
+                    }
                 }
             }
         }

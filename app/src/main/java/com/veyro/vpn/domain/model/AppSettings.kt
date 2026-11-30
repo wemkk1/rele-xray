@@ -106,6 +106,7 @@ data class AppSettings(
     val dnsProvider: DnsProvider = DnsProvider.CLOUDFLARE,
     val bypassRuTraffic: Boolean = false,
     val bypassCnTraffic: Boolean = false,
+    val blockAds: Boolean = false,
     val perAppMode: PerAppMode = PerAppMode.BYPASS_SELECTED,
     val selectedAppPackages: Set<String> = emptySet(),
     val language: AppLanguage = AppLanguage.RU,

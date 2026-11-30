@@ -571,6 +571,7 @@ class VeyroRepository(
     suspend fun setTunEnabled(enabled: Boolean) = prefs.setTunEnabled(enabled)
     suspend fun setDnsProvider(provider: com.veyro.vpn.domain.model.DnsProvider) = prefs.setDnsProvider(provider)
     suspend fun setBypassRuTraffic(enabled: Boolean) = prefs.setBypassRuTraffic(enabled)
+    suspend fun setBlockAds(enabled: Boolean) = prefs.setBlockAds(enabled)
     suspend fun setBypassCnTraffic(enabled: Boolean) = prefs.setBypassCnTraffic(enabled)
     suspend fun setPerAppMode(mode: PerAppMode) = prefs.setPerAppMode(mode)
     suspend fun setSelectedAppPackages(packages: Set<String>) = prefs.setSelectedAppPackages(packages)
