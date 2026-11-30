@@ -156,6 +156,7 @@ fun HomeScreen(
             downloadSpeedBps = uiState.trafficStats.downloadSpeedBytesPerSec,
             uploadSpeedBps = uiState.trafficStats.uploadSpeedBytesPerSec,
             selectedServer = uiState.selectedServer,
+            externalIp = uiState.externalIp,
             onToggleVpn = onToggleVpn
         )
 
@@ -218,6 +219,7 @@ private fun VeyroHeroStatusCard(
     downloadSpeedBps: Long,
     uploadSpeedBps: Long,
     selectedServer: ServerConfig?,
+    externalIp: String?,
     onToggleVpn: () -> Unit
 ) {
     val strings = LocalStrings.current
@@ -365,11 +367,8 @@ private fun VeyroHeroStatusCard(
                     val elapsed = (nowMs - connectedSinceMs).coerceAtLeast(0L)
                     MetaBadge(text = TrafficFormatter.formatDuration(elapsed))
                 }
-                if (selectedServer != null) {
-                    MetaBadge(text = selectedServer.protocol.lowercase())
-                    selectedServer.pingMs?.takeIf { it >= 0L }?.let { ms ->
-                        MetaBadge(text = "$ms ${strings.pingMsSuffix}")
-                    }
+                if (!externalIp.isNullOrBlank()) {
+                    MetaBadge(text = externalIp)
                 }
             }
         }

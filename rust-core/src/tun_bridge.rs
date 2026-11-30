@@ -14,7 +14,7 @@ pub static RX_BYTES: AtomicU64 = AtomicU64::new(0);
 pub static TX_BYTES: AtomicU64 = AtomicU64::new(0);
 
 const MAX_CONCURRENT_TCP: usize = 512;
-const MAX_UDP_SESSIONS: usize = 256;
+const MAX_UDP_SESSIONS: usize = 1024;
 const UDP_IDLE_TIMEOUT: Duration = Duration::from_secs(30);
 
 pub fn reset_traffic_counters() {
@@ -249,7 +249,12 @@ async fn handle_udp_datagrams(
     });
 
     type UdpSessionSender = mpsc::Sender<(Vec<u8>, SocketAddr)>;
-    let sessions: Arc<Mutex<HashMap<SocketAddr, UdpSessionSender>>> =
+    #[derive(Clone)]
+    struct UdpSessionEntry {
+        tx: UdpSessionSender,
+        last_active: std::time::Instant,
+    }
+    let sessions: Arc<Mutex<HashMap<SocketAddr, UdpSessionEntry>>> =
         Arc::new(Mutex::new(HashMap::new()));
 
     loop {
@@ -265,8 +270,13 @@ async fn handle_udp_datagrams(
                 };
 
                 let existing_tx = {
-                    let guard = sessions.lock().await;
-                    guard.get(&src_addr).cloned()
+                    let mut guard = sessions.lock().await;
+                    if let Some(entry) = guard.get_mut(&src_addr) {
+                        entry.last_active = std::time::Instant::now();
+                        Some(entry.tx.clone())
+                    } else {
+                        None
+                    }
                 };
 
                 if let Some(tx) = existing_tx {
@@ -274,18 +284,25 @@ async fn handle_udp_datagrams(
                     continue;
                 }
 
-                let session_count = {
-                    let guard = sessions.lock().await;
-                    guard.len()
-                };
-                if session_count >= MAX_UDP_SESSIONS {
-                    continue;
-                }
-
                 let (pkt_tx, mut pkt_rx) = mpsc::channel::<(Vec<u8>, SocketAddr)>(128);
                 {
                     let mut guard = sessions.lock().await;
-                    guard.insert(src_addr, pkt_tx.clone());
+                    if guard.len() >= MAX_UDP_SESSIONS {
+                        if let Some(oldest_key) = guard
+                            .iter()
+                            .min_by_key(|(_, e)| e.last_active)
+                            .map(|(&k, _)| k)
+                        {
+                            guard.remove(&oldest_key);
+                        }
+                    }
+                    guard.insert(
+                        src_addr,
+                        UdpSessionEntry {
+                            tx: pkt_tx.clone(),
+                            last_active: std::time::Instant::now(),
+                        },
+                    );
                 }
                 let _ = pkt_tx.try_send((payload, dst_addr));
 

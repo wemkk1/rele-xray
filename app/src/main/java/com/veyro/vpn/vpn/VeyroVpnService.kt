@@ -236,11 +236,23 @@ class VeyroVpnService : VpnService() {
                 val pfd = builder.establish()
                     ?: throw IllegalStateException("Failed to establish TUN interface")
 
-                val rawFd = pfd.detachFd()
-                val bridgeStarted = VeyroCore.startTunBridge(rawFd, socksPort)
-                if (!bridgeStarted) {
-                    runCatching { ParcelFileDescriptor.adoptFd(rawFd).close() }
-                    throw IllegalStateException("Failed to start TUN bridge")
+                var detached = false
+                var rawFd = -1
+                try {
+                    rawFd = pfd.detachFd()
+                    detached = true
+                    val bridgeStarted = VeyroCore.startTunBridge(rawFd, socksPort)
+                    if (!bridgeStarted) {
+                        runCatching { ParcelFileDescriptor.adoptFd(rawFd).close() }
+                        throw IllegalStateException("Failed to start TUN bridge")
+                    }
+                } catch (t: Throwable) {
+                    if (!detached) {
+                        runCatching { pfd.close() }
+                    } else if (rawFd >= 0) {
+                        runCatching { ParcelFileDescriptor.adoptFd(rawFd).close() }
+                    }
+                    throw t
                 }
             }
 

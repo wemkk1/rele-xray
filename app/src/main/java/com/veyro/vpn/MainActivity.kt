@@ -500,29 +500,12 @@ private fun FloatingPillBottomNav(
                 contentAlignment = Alignment.Center,
                 modifier = Modifier.size(58.dp)
             ) {
-                if (selectedTab == 3) {
-                    Box(
-                        contentAlignment = Alignment.Center,
-                        modifier = Modifier
-                            .size(44.dp)
-                            .clip(ScallopedCookieShape(9, 0.055f))
-                            .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.16f))
-                    ) {
-                        Icon(
-                            imageVector = Icons.Rounded.Settings,
-                            contentDescription = settingsLabel,
-                            tint = settingsFg,
-                            modifier = Modifier.size(23.dp)
-                        )
-                    }
-                } else {
-                    Icon(
-                        imageVector = Icons.Rounded.Settings,
-                        contentDescription = settingsLabel,
-                        tint = settingsFg,
-                        modifier = Modifier.size(24.dp)
-                    )
-                }
+                Icon(
+                    imageVector = Icons.Rounded.Settings,
+                    contentDescription = settingsLabel,
+                    tint = settingsFg,
+                    modifier = Modifier.size(24.dp)
+                )
             }
         }
     }
@@ -556,8 +539,8 @@ private fun FrostedPillSurface(
             Canvas(
                 modifier = Modifier
                     .matchParentSize()
+                    .blur(blurMode.radiusDp.dp, BlurredEdgeTreatment(shape))
                     .clip(shape)
-                    .blur(blurMode.radiusDp.dp, BlurredEdgeTreatment.Rectangle)
             ) {
                 clipRect {
                     val pos = offsetHolder.value

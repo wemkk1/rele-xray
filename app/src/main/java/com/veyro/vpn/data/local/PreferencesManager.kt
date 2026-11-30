@@ -98,8 +98,8 @@ class PreferencesManager(private val context: Context) {
 
     val settings: Flow<AppSettings> = context.dataStore.data.map { prefs ->
         val pingMethod = runCatching {
-            PingMethod.valueOf(prefs[Keys.PING_METHOD] ?: PingMethod.TCP.name)
-        }.getOrDefault(PingMethod.TCP)
+            PingMethod.valueOf(prefs[Keys.PING_METHOD] ?: PingMethod.GET.name)
+        }.getOrDefault(PingMethod.GET)
 
         val httpPingMode = runCatching {
             HttpPingMode.valueOf(prefs[Keys.HTTP_PING_MODE] ?: HttpPingMode.DEFAULT.name)
@@ -162,7 +162,7 @@ class PreferencesManager(private val context: Context) {
             fontStyle = fontStyle,
             blurMode = blurMode,
             userAgent = prefs[Keys.USER_AGENT]?.ifBlank { null }
-                ?: "veyro-android/${BuildConfig.VERSION_NAME}",
+                ?: "happ/4.12.0/android",
             hwid = savedHwid
         )
     }
@@ -178,7 +178,7 @@ class PreferencesManager(private val context: Context) {
     suspend fun setUserAgent(userAgent: String) {
         context.dataStore.edit { prefs ->
             prefs[Keys.USER_AGENT] = userAgent.trim().ifEmpty {
-                "veyro-android/${BuildConfig.VERSION_NAME}"
+                "happ/4.12.0/android"
             }
         }
     }

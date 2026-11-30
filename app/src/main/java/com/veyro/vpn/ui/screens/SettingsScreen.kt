@@ -49,6 +49,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.ui.draw.scale
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.ArrowForward
@@ -1024,33 +1025,100 @@ private fun PingSettingsPage(
                     style = MaterialTheme.typography.labelLarge,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
-                Spacer(Modifier.height(10.dp))
-                FlowRow(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                Spacer(Modifier.height(12.dp))
+                val infiniteTransition = rememberInfiniteTransition(label = "pingM3ESpin")
+                val activeSpin by infiniteTransition.animateFloat(
+                    initialValue = 0f,
+                    targetValue = 360f,
+                    animationSpec = infiniteRepeatable(
+                        animation = tween(durationMillis = 12000, easing = LinearEasing),
+                        repeatMode = RepeatMode.Restart
+                    ),
+                    label = "pingBadgeSpin"
+                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     PingMethod.entries.forEach { method ->
                         val selected = settings.pingMethod == method
+                        val cardBg by animateColorAsState(
+                            targetValue = if (selected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerHigh,
+                            animationSpec = tween(220),
+                            label = "pingCardBg"
+                        )
+                        val iconBg by animateColorAsState(
+                            targetValue = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceContainer,
+                            animationSpec = tween(220),
+                            label = "pingIconBg"
+                        )
+                        val iconTint by animateColorAsState(
+                            targetValue = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
+                            animationSpec = tween(220),
+                            label = "pingIconTint"
+                        )
+                        val scale by animateFloatAsState(
+                            targetValue = if (selected) 1.03f else 1f,
+                            animationSpec = spring(dampingRatio = 0.55f, stiffness = Spring.StiffnessMedium),
+                            label = "pingCardScale"
+                        )
+                        val corner by animateDpAsState(
+                            targetValue = if (selected) 26.dp else 18.dp,
+                            animationSpec = spring(dampingRatio = 0.65f, stiffness = Spring.StiffnessMediumLow),
+                            label = "pingCardCorner"
+                        )
+                        val badgeDepth by animateFloatAsState(
+                            targetValue = if (selected) 0.06f else 0f,
+                            animationSpec = spring(dampingRatio = 0.6f, stiffness = Spring.StiffnessMediumLow),
+                            label = "pingBadgeDepth"
+                        )
+                        val badgeShape = remember(badgeDepth) {
+                            if (badgeDepth > 0.002f) ScallopedCookieShape(9, badgeDepth) else CircleShape
+                        }
+                        val icon = when (method) {
+                            PingMethod.GET -> Icons.Rounded.Public
+                            PingMethod.HEAD -> Icons.Rounded.SwapHoriz
+                            PingMethod.TCP -> Icons.Rounded.Speed
+                            PingMethod.ICMP -> Icons.Rounded.NetworkCheck
+                        }
                         Surface(
                             onClick = { onSetPingMethod(method) },
-                            shape = if (selected) CircleShape else RoundedCornerShape(14.dp),
-                            color = if (selected) {
-                                MaterialTheme.colorScheme.primary
-                            } else {
-                                MaterialTheme.colorScheme.surfaceContainerHigh
-                            }
+                            shape = RoundedCornerShape(corner),
+                            color = cardBg,
+                            modifier = Modifier
+                                .weight(1f)
+                                .scale(scale)
                         ) {
-                            Text(
-                                text = method.name,
-                                style = MaterialTheme.typography.labelLarge,
-                                fontWeight = FontWeight.SemiBold,
-                                color = if (selected) {
-                                    MaterialTheme.colorScheme.onPrimary
-                                } else {
-                                    MaterialTheme.colorScheme.onSurface
-                                },
-                                modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp)
-                            )
+                            Column(
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                modifier = Modifier.padding(vertical = 12.dp, horizontal = 6.dp)
+                            ) {
+                                Box(
+                                    contentAlignment = Alignment.Center,
+                                    modifier = Modifier.size(44.dp)
+                                ) {
+                                    Box(
+                                        modifier = Modifier
+                                            .fillMaxSize()
+                                            .graphicsLayer { rotationZ = if (selected) activeSpin else 0f }
+                                            .clip(badgeShape)
+                                            .background(iconBg)
+                                    )
+                                    Icon(
+                                        imageVector = icon,
+                                        contentDescription = method.name,
+                                        tint = iconTint,
+                                        modifier = Modifier.size(20.dp)
+                                    )
+                                }
+                                Spacer(Modifier.height(8.dp))
+                                Text(
+                                    text = method.name,
+                                    style = MaterialTheme.typography.labelLarge,
+                                    fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                                    color = if (selected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface
+                                )
+                            }
                         }
                     }
                 }
@@ -1099,26 +1167,46 @@ private fun PingSettingsPage(
                                 HttpPingMode.KEEPALIVE to strings.httpPingKeepAlive
                             ).forEach { (mode, label) ->
                                 val selected = settings.httpPingMode == mode
+                                val modeBg by animateColorAsState(
+                                    targetValue = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceContainerHigh,
+                                    animationSpec = tween(200),
+                                    label = "httpModeBg"
+                                )
+                                val dotScale by animateFloatAsState(
+                                    targetValue = if (selected) 1f else 0f,
+                                    animationSpec = spring(dampingRatio = 0.5f, stiffness = Spring.StiffnessMedium),
+                                    label = "httpDotScale"
+                                )
                                 Surface(
                                     onClick = { onSetHttpPingMode(mode) },
-                                    shape = if (selected) CircleShape else RoundedCornerShape(14.dp),
-                                    color = if (selected) {
-                                        MaterialTheme.colorScheme.primary
-                                    } else {
-                                        MaterialTheme.colorScheme.surfaceContainerHigh
-                                    }
+                                    shape = CircleShape,
+                                    color = modeBg
                                 ) {
-                                    Text(
-                                        text = label,
-                                        style = MaterialTheme.typography.labelLarge,
-                                        fontWeight = FontWeight.SemiBold,
-                                        color = if (selected) {
-                                            MaterialTheme.colorScheme.onPrimary
-                                        } else {
-                                            MaterialTheme.colorScheme.onSurface
-                                        },
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
                                         modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp)
-                                    )
+                                    ) {
+                                        if (dotScale > 0.05f) {
+                                            Box(
+                                                modifier = Modifier
+                                                    .size(8.dp)
+                                                    .scale(dotScale)
+                                                    .clip(CircleShape)
+                                                    .background(MaterialTheme.colorScheme.onPrimary)
+                                            )
+                                            Spacer(Modifier.width(7.dp))
+                                        }
+                                        Text(
+                                            text = label,
+                                            style = MaterialTheme.typography.labelLarge,
+                                            fontWeight = FontWeight.SemiBold,
+                                            color = if (selected) {
+                                                MaterialTheme.colorScheme.onPrimary
+                                            } else {
+                                                MaterialTheme.colorScheme.onSurface
+                                            }
+                                        )
+                                    }
                                 }
                             }
                         }
@@ -1160,8 +1248,8 @@ private fun XraySettingsPage(
 
     val uaPresets = remember {
         listOf(
+            "Happ" to "happ/4.12.0/android",
             "Veyro" to "veyro-android/${BuildConfig.VERSION_NAME}",
-            "Happ" to "Happ/3.0.0/Android",
             "v2rayNG" to "v2rayNG/1.9.16",
             "NekoBox" to "NekoBox/Android/1.3.4"
         )
@@ -1259,9 +1347,9 @@ private fun XraySettingsPage(
                 }
             }
 
-            // DNS Provider Selection
+            // DNS Provider Selection (Material 3 Expressive)
             Surface(
-                shape = RoundedCornerShape(22.dp),
+                shape = RoundedCornerShape(24.dp),
                 color = MaterialTheme.colorScheme.surfaceContainerLow,
                 modifier = Modifier.fillMaxWidth()
             ) {
@@ -1269,31 +1357,116 @@ private fun XraySettingsPage(
                     Text(
                         text = "DNS",
                         style = MaterialTheme.typography.bodyLarge,
-                        fontWeight = FontWeight.Medium
+                        fontWeight = FontWeight.SemiBold
                     )
                     Text(
-                        text = "${settings.dnsProvider.displayName} (${settings.dnsProvider.primaryIp})",
+                        text = "${settings.dnsProvider.displayName} • ${settings.dnsProvider.primaryIp}",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
-                    Spacer(Modifier.height(12.dp))
+                    Spacer(Modifier.height(14.dp))
+                    val dnsSpin by rememberInfiniteTransition(label = "dnsM3ESpin").animateFloat(
+                        initialValue = 0f,
+                        targetValue = 360f,
+                        animationSpec = infiniteRepeatable(
+                            animation = tween(durationMillis = 12000, easing = LinearEasing),
+                            repeatMode = RepeatMode.Restart
+                        ),
+                        label = "dnsBadgeSpin"
+                    )
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         com.veyro.vpn.domain.model.DnsProvider.entries.forEach { provider ->
                             val selected = settings.dnsProvider == provider
-                            androidx.compose.material3.FilterChip(
-                                selected = selected,
+                            val cardBg by animateColorAsState(
+                                targetValue = if (selected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerHigh,
+                                animationSpec = tween(220),
+                                label = "dnsCardBg"
+                            )
+                            val iconBg by animateColorAsState(
+                                targetValue = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceContainer,
+                                animationSpec = tween(220),
+                                label = "dnsIconBg"
+                            )
+                            val iconTint by animateColorAsState(
+                                targetValue = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
+                                animationSpec = tween(220),
+                                label = "dnsIconTint"
+                            )
+                            val scale by animateFloatAsState(
+                                targetValue = if (selected) 1.03f else 1f,
+                                animationSpec = spring(dampingRatio = 0.55f, stiffness = Spring.StiffnessMedium),
+                                label = "dnsCardScale"
+                            )
+                            val corner by animateDpAsState(
+                                targetValue = if (selected) 24.dp else 16.dp,
+                                animationSpec = spring(dampingRatio = 0.65f, stiffness = Spring.StiffnessMediumLow),
+                                label = "dnsCardCorner"
+                            )
+                            val badgeDepth by animateFloatAsState(
+                                targetValue = if (selected) 0.06f else 0f,
+                                animationSpec = spring(dampingRatio = 0.6f, stiffness = Spring.StiffnessMediumLow),
+                                label = "dnsBadgeDepth"
+                            )
+                            val badgeShape = remember(badgeDepth) {
+                                if (badgeDepth > 0.002f) ScallopedCookieShape(9, badgeDepth) else CircleShape
+                            }
+                            Surface(
                                 onClick = { onSetDnsProvider(provider) },
-                                label = {
+                                shape = RoundedCornerShape(corner),
+                                color = cardBg,
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .scale(scale)
+                            ) {
+                                Column(
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    modifier = Modifier.padding(vertical = 12.dp, horizontal = 6.dp)
+                                ) {
+                                    Box(
+                                        contentAlignment = Alignment.Center,
+                                        modifier = Modifier.size(40.dp)
+                                    ) {
+                                        Box(
+                                            modifier = Modifier
+                                                .fillMaxSize()
+                                                .graphicsLayer { rotationZ = if (selected) dnsSpin else 0f }
+                                                .clip(badgeShape)
+                                                .background(iconBg)
+                                        )
+                                        when (provider) {
+                                            com.veyro.vpn.domain.model.DnsProvider.CLOUDFLARE -> CloudflareLogo(
+                                                tint = iconTint,
+                                                modifier = Modifier.size(20.dp)
+                                            )
+                                            com.veyro.vpn.domain.model.DnsProvider.GOOGLE -> GoogleGLogo(
+                                                tint = iconTint,
+                                                modifier = Modifier.size(18.dp)
+                                            )
+                                            com.veyro.vpn.domain.model.DnsProvider.YANDEX -> YandexLogo(
+                                                tint = iconTint,
+                                                modifier = Modifier.size(18.dp)
+                                            )
+                                        }
+                                    }
+                                    Spacer(Modifier.height(8.dp))
                                     Text(
                                         text = provider.displayName,
-                                        maxLines = 1
+                                        style = MaterialTheme.typography.labelLarge,
+                                        fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                                        maxLines = 1,
+                                        color = if (selected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface
                                     )
-                                },
-                                modifier = Modifier.weight(1f)
-                            )
+                                    Text(
+                                        text = provider.primaryIp,
+                                        style = MaterialTheme.typography.labelSmall,
+                                        maxLines = 1,
+                                        color = if (selected) MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.78f) else MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                            }
                         }
                     }
                 }
@@ -1356,9 +1529,9 @@ private fun XraySettingsPage(
                 }
             }
 
-            // User-Agent / Spoofer for Xray JSON subscriptions
+            // User-Agent / Spoofer for Xray JSON subscriptions (Material 3 Expressive)
             Surface(
-                shape = RoundedCornerShape(22.dp),
+                shape = RoundedCornerShape(24.dp),
                 color = MaterialTheme.colorScheme.surfaceContainerLow,
                 modifier = Modifier.fillMaxWidth()
             ) {
@@ -1366,57 +1539,137 @@ private fun XraySettingsPage(
                     Text(
                         text = strings.userAgentTitle,
                         style = MaterialTheme.typography.bodyLarge,
-                        fontWeight = FontWeight.Medium
+                        fontWeight = FontWeight.SemiBold
                     )
                     Text(
                         text = strings.userAgentSubtitle,
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
-                    Spacer(Modifier.height(10.dp))
+                    Spacer(Modifier.height(12.dp))
                     FlowRow(
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                         verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         uaPresets.forEach { (label, uaValue) ->
                             val selected = settings.userAgent.equals(uaValue, ignoreCase = true)
+                            val pillBg by animateColorAsState(
+                                targetValue = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceContainerHigh,
+                                animationSpec = tween(200),
+                                label = "uaPillBg"
+                            )
+                            val pillScale by animateFloatAsState(
+                                targetValue = if (selected) 1.04f else 1f,
+                                animationSpec = spring(dampingRatio = 0.55f, stiffness = Spring.StiffnessMedium),
+                                label = "uaPillScale"
+                            )
+                            val dotScale by animateFloatAsState(
+                                targetValue = if (selected) 1f else 0f,
+                                animationSpec = spring(dampingRatio = 0.5f, stiffness = Spring.StiffnessMedium),
+                                label = "uaDotScale"
+                            )
                             Surface(
                                 onClick = {
                                     uaDraft = uaValue
                                     onSetUserAgent(uaValue)
                                 },
                                 shape = CircleShape,
-                                color = if (selected) {
-                                    MaterialTheme.colorScheme.primary
-                                } else {
-                                    MaterialTheme.colorScheme.surfaceContainerHigh
-                                }
+                                color = pillBg,
+                                modifier = Modifier.scale(pillScale)
                             ) {
-                                Text(
-                                    text = label,
-                                    style = MaterialTheme.typography.labelLarge,
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = if (selected) {
-                                        MaterialTheme.colorScheme.onPrimary
-                                    } else {
-                                        MaterialTheme.colorScheme.onSurface
-                                    },
-                                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp)
-                                )
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    modifier = Modifier.padding(horizontal = 15.dp, vertical = 10.dp)
+                                ) {
+                                    if (dotScale > 0.05f) {
+                                        Box(
+                                            modifier = Modifier
+                                                .size(8.dp)
+                                                .scale(dotScale)
+                                                .clip(CircleShape)
+                                                .background(MaterialTheme.colorScheme.onPrimary)
+                                        )
+                                        Spacer(Modifier.width(7.dp))
+                                    }
+                                    Text(
+                                        text = label,
+                                        style = MaterialTheme.typography.labelLarge,
+                                        fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                                        color = if (selected) {
+                                            MaterialTheme.colorScheme.onPrimary
+                                        } else {
+                                            MaterialTheme.colorScheme.onSurface
+                                        }
+                                    )
+                                }
                             }
                         }
                     }
-                    Spacer(Modifier.height(10.dp))
-                    OutlinedTextField(
-                        value = uaDraft,
-                        onValueChange = {
-                            uaDraft = it
-                            onSetUserAgent(it)
-                        },
-                        label = { Text(strings.customUaLabel) },
-                        singleLine = true,
+                    Spacer(Modifier.height(14.dp))
+                    Surface(
+                        shape = CircleShape,
+                        color = MaterialTheme.colorScheme.surfaceContainerHigh,
                         modifier = Modifier.fillMaxWidth()
-                    )
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 16.dp, vertical = 14.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.Tune,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Spacer(Modifier.width(10.dp))
+                            Box(modifier = Modifier.weight(1f)) {
+                                if (uaDraft.isEmpty()) {
+                                    Text(
+                                        text = strings.customUaLabel,
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                                BasicTextField(
+                                    value = uaDraft,
+                                    onValueChange = {
+                                        uaDraft = it
+                                        onSetUserAgent(it)
+                                    },
+                                    singleLine = true,
+                                    textStyle = MaterialTheme.typography.bodyMedium.copy(
+                                        color = MaterialTheme.colorScheme.onSurface,
+                                        fontWeight = FontWeight.Medium
+                                    ),
+                                    cursorBrush = androidx.compose.ui.graphics.SolidColor(MaterialTheme.colorScheme.primary),
+                                    modifier = Modifier.fillMaxWidth()
+                                )
+                            }
+                            if (uaDraft.isNotEmpty()) {
+                                Spacer(Modifier.width(8.dp))
+                                Surface(
+                                    onClick = {
+                                        val def = "happ/4.12.0/android"
+                                        uaDraft = def
+                                        onSetUserAgent(def)
+                                    },
+                                    shape = CircleShape,
+                                    color = MaterialTheme.colorScheme.surfaceContainer
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.Close,
+                                        contentDescription = "Reset",
+                                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        modifier = Modifier
+                                            .padding(4.dp)
+                                            .size(14.dp)
+                                    )
+                                }
+                            }
+                        }
+                    }
                 }
             }
         }
@@ -1472,7 +1725,7 @@ private fun AboutSettingsPage(
             )
             Surface(
                 onClick = { onOpenUrl("https://t.me/veyrowe") },
-                shape = RoundedCornerShape(topStart = 6.dp, topEnd = 6.dp, bottomStart = 22.dp, bottomEnd = 22.dp),
+                shape = RoundedCornerShape(6.dp),
                 color = MaterialTheme.colorScheme.surfaceContainerLow,
                 modifier = Modifier.fillMaxWidth()
             ) {
@@ -1505,17 +1758,216 @@ private fun AboutSettingsPage(
                             contentAlignment = Alignment.Center,
                             modifier = Modifier.size(38.dp)
                         ) {
-                            Icon(
-                                imageVector = Icons.AutoMirrored.Rounded.Send,
-                                contentDescription = "t.me/veyrowe",
+                            TelegramLogo(
                                 tint = MaterialTheme.colorScheme.onPrimaryContainer,
-                                modifier = Modifier.size(18.dp)
+                                modifier = Modifier.size(19.dp)
+                            )
+                        }
+                    }
+                }
+            }
+            Surface(
+                onClick = { onOpenUrl("https://github.com/wemkk1/veyro-xray") },
+                shape = RoundedCornerShape(topStart = 6.dp, topEnd = 6.dp, bottomStart = 22.dp, bottomEnd = 22.dp),
+                color = MaterialTheme.colorScheme.surfaceContainerLow,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 18.dp, vertical = 16.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = "GitHub",
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Medium
+                        )
+                        Spacer(Modifier.height(3.dp))
+                        Text(
+                            text = "github.com/wemkk1/veyro-xray",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.primary,
+                            fontWeight = FontWeight.Medium
+                        )
+                    }
+                    Surface(
+                        shape = CircleShape,
+                        color = MaterialTheme.colorScheme.primaryContainer
+                    ) {
+                        Box(
+                            contentAlignment = Alignment.Center,
+                            modifier = Modifier.size(38.dp)
+                        ) {
+                            GitHubLogo(
+                                tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                                modifier = Modifier.size(20.dp)
                             )
                         }
                     }
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun CloudflareLogo(tint: Color, modifier: Modifier = Modifier) {
+    Canvas(modifier = modifier) {
+        val w = size.width
+        val h = size.height
+        val path = androidx.compose.ui.graphics.Path().apply {
+            moveTo(0.24f * w, 0.72f * h)
+            lineTo(0.78f * w, 0.72f * h)
+            cubicTo(0.89f * w, 0.72f * h, 0.96f * w, 0.64f * h, 0.96f * w, 0.54f * h)
+            cubicTo(0.96f * w, 0.45f * h, 0.89f * w, 0.38f * h, 0.80f * w, 0.37f * h)
+            cubicTo(0.78f * w, 0.23f * h, 0.66f * w, 0.14f * h, 0.52f * w, 0.14f * h)
+            cubicTo(0.39f * w, 0.14f * h, 0.28f * w, 0.22f * h, 0.24f * w, 0.34f * h)
+            cubicTo(0.13f * w, 0.35f * h, 0.05f * w, 0.44f * h, 0.05f * w, 0.54f * h)
+            cubicTo(0.05f * w, 0.64f * h, 0.13f * w, 0.72f * h, 0.24f * w, 0.72f * h)
+            close()
+        }
+        drawPath(path = path, color = tint)
+    }
+}
+
+@Composable
+private fun GoogleGLogo(tint: Color, modifier: Modifier = Modifier) {
+    Canvas(modifier = modifier) {
+        val w = size.width
+        val h = size.height
+        val stroke = w * 0.19f
+        val inset = stroke * 0.6f
+        drawArc(
+            color = tint,
+            startAngle = 36f,
+            sweepAngle = 282f,
+            useCenter = false,
+            topLeft = androidx.compose.ui.geometry.Offset(inset, inset),
+            size = androidx.compose.ui.geometry.Size(w - inset * 2f, h - inset * 2f),
+            style = androidx.compose.ui.graphics.drawscope.Stroke(
+                width = stroke,
+                cap = androidx.compose.ui.graphics.StrokeCap.Round
+            )
+        )
+        drawLine(
+            color = tint,
+            start = androidx.compose.ui.geometry.Offset(w * 0.52f, h * 0.50f),
+            end = androidx.compose.ui.geometry.Offset(w * 0.90f, h * 0.50f),
+            strokeWidth = stroke,
+            cap = androidx.compose.ui.graphics.StrokeCap.Round
+        )
+    }
+}
+
+@Composable
+private fun YandexLogo(tint: Color, modifier: Modifier = Modifier) {
+    Canvas(modifier = modifier) {
+        val w = size.width
+        val h = size.height
+        val stroke = w * 0.15f
+        // Right vertical stem of Я
+        drawLine(
+            color = tint,
+            start = androidx.compose.ui.geometry.Offset(w * 0.70f, h * 0.14f),
+            end = androidx.compose.ui.geometry.Offset(w * 0.70f, h * 0.86f),
+            strokeWidth = stroke,
+            cap = androidx.compose.ui.graphics.StrokeCap.Round
+        )
+        // Top-left loop of Я
+        drawArc(
+            color = tint,
+            startAngle = 90f,
+            sweepAngle = 180f,
+            useCenter = false,
+            topLeft = androidx.compose.ui.geometry.Offset(w * 0.24f, h * 0.14f),
+            size = androidx.compose.ui.geometry.Size(w * 0.46f, h * 0.42f),
+            style = androidx.compose.ui.graphics.drawscope.Stroke(
+                width = stroke,
+                cap = androidx.compose.ui.graphics.StrokeCap.Round
+            )
+        )
+        drawLine(
+            color = tint,
+            start = androidx.compose.ui.geometry.Offset(w * 0.47f, h * 0.14f),
+            end = androidx.compose.ui.geometry.Offset(w * 0.70f, h * 0.14f),
+            strokeWidth = stroke,
+            cap = androidx.compose.ui.graphics.StrokeCap.Round
+        )
+        drawLine(
+            color = tint,
+            start = androidx.compose.ui.geometry.Offset(w * 0.47f, h * 0.56f),
+            end = androidx.compose.ui.geometry.Offset(w * 0.70f, h * 0.56f),
+            strokeWidth = stroke,
+            cap = androidx.compose.ui.graphics.StrokeCap.Round
+        )
+        // Bottom-left leg of Я
+        drawLine(
+            color = tint,
+            start = androidx.compose.ui.geometry.Offset(w * 0.46f, h * 0.56f),
+            end = androidx.compose.ui.geometry.Offset(w * 0.24f, h * 0.86f),
+            strokeWidth = stroke,
+            cap = androidx.compose.ui.graphics.StrokeCap.Round
+        )
+    }
+}
+
+@Composable
+private fun TelegramLogo(tint: Color, modifier: Modifier = Modifier) {
+    Canvas(modifier = modifier) {
+        val w = size.width
+        val h = size.height
+        val path = androidx.compose.ui.graphics.Path().apply {
+            moveTo(0.92f * w, 0.14f * h)
+            lineTo(0.08f * w, 0.46f * h)
+            lineTo(0.36f * w, 0.58f * h)
+            lineTo(0.76f * w, 0.30f * h)
+            lineTo(0.45f * w, 0.64f * h)
+            lineTo(0.74f * w, 0.86f * h)
+            close()
+        }
+        drawPath(path = path, color = tint)
+    }
+}
+
+@Composable
+private fun GitHubLogo(tint: Color, modifier: Modifier = Modifier) {
+    Canvas(modifier = modifier) {
+        val w = size.width
+        val h = size.height
+        val path = androidx.compose.ui.graphics.Path().apply {
+            // Classic Octocat silhouette
+            moveTo(0.50f * w, 0.08f * h)
+            cubicTo(0.26f * w, 0.08f * h, 0.08f * w, 0.27f * h, 0.08f * w, 0.51f * h)
+            cubicTo(0.08f * w, 0.70f * h, 0.20f * w, 0.86f * h, 0.37f * w, 0.91f * h)
+            cubicTo(0.39f * w, 0.92f * h, 0.40f * w, 0.90f * h, 0.40f * w, 0.89f * h)
+            lineTo(0.40f * w, 0.81f * h)
+            cubicTo(0.28f * w, 0.83f * h, 0.26f * w, 0.75f * h, 0.26f * w, 0.75f * h)
+            cubicTo(0.24f * w, 0.70f * h, 0.21f * w, 0.69f * h, 0.21f * w, 0.69f * h)
+            cubicTo(0.17f * w, 0.66f * h, 0.22f * w, 0.66f * h, 0.22f * w, 0.66f * h)
+            cubicTo(0.26f * w, 0.67f * h, 0.28f * w, 0.71f * h, 0.28f * w, 0.71f * h)
+            cubicTo(0.32f * w, 0.77f * h, 0.38f * w, 0.75f * h, 0.40f * w, 0.74f * h)
+            cubicTo(0.41f * w, 0.71f * h, 0.42f * w, 0.69f * h, 0.43f * w, 0.68f * h)
+            cubicTo(0.34f * w, 0.67f * h, 0.24f * w, 0.63f * h, 0.24f * w, 0.47f * h)
+            cubicTo(0.24f * w, 0.42f * h, 0.26f * w, 0.38f * h, 0.28f * w, 0.35f * h)
+            cubicTo(0.28f * w, 0.34f * h, 0.26f * w, 0.30f * h, 0.29f * w, 0.24f * h)
+            cubicTo(0.29f * w, 0.24f * h, 0.33f * w, 0.23f * h, 0.40f * w, 0.28f * h)
+            cubicTo(0.43f * w, 0.27f * h, 0.47f * w, 0.27f * h, 0.50f * w, 0.27f * h)
+            cubicTo(0.53f * w, 0.27f * h, 0.57f * w, 0.27f * h, 0.60f * w, 0.28f * h)
+            cubicTo(0.67f * w, 0.23f * h, 0.71f * w, 0.24f * h, 0.71f * w, 0.24f * h)
+            cubicTo(0.74f * w, 0.30f * h, 0.72f * w, 0.34f * h, 0.72f * w, 0.35f * h)
+            cubicTo(0.74f * w, 0.38f * h, 0.76f * w, 0.42f * h, 0.76f * w, 0.47f * h)
+            cubicTo(0.76f * w, 0.63f * h, 0.66f * w, 0.67f * h, 0.57f * w, 0.68f * h)
+            cubicTo(0.58f * w, 0.69f * h, 0.60f * w, 0.72f * h, 0.60f * w, 0.76f * h)
+            lineTo(0.60f * w, 0.89f * h)
+            cubicTo(0.60f * w, 0.90f * h, 0.61f * w, 0.92f * h, 0.63f * w, 0.91f * h)
+            cubicTo(0.80f * w, 0.86f * h, 0.92f * w, 0.70f * h, 0.92f * w, 0.51f * h)
+            cubicTo(0.92f * w, 0.27f * h, 0.74f * w, 0.08f * h, 0.50f * w, 0.08f * h)
+            close()
+        }
+        drawPath(path = path, color = tint)
     }
 }
 

@@ -239,7 +239,7 @@ class VeyroRepository(
                             (it.name == incoming.name && it.address == incoming.address && it.port == incoming.port)
                     }
                 if (match != null) {
-                    val preservedPing = if (incoming.isBalancer) -2L else match.pingMs
+                    val preservedPing = match.pingMs
                     if (!reusedSelectedId && match.id == prevSelectedId) {
                         reusedSelectedId = true
                         incoming.copy(id = match.id, pingMs = preservedPing)
@@ -399,16 +399,12 @@ class VeyroRepository(
         val pingTimeoutMs = currentSettings.pingTimeoutMs.coerceIn(500, 15000)
 
         if (server.isBalancer) {
-            if (!server.rawXrayJson.isNullOrBlank() || server.port == 0 || server.address.equals("balancer", ignoreCase = true)) {
-                dao.updateServerPing(server.id, -2L)
-                return@withContext -2L
-            }
             val resolved = resolveBalancerForVpn(server)
             if (resolved.members.isEmpty()) {
-                dao.updateServerPing(server.id, -2L)
-                return@withContext -2L
+                dao.updateServerPing(server.id, null)
+                return@withContext null
             }
-            val best = pingServersInternal(resolved.members, pingTimeoutMs, persistIndividual = true)
+            val best = pingServersInternal(resolved.members, pingTimeoutMs, persistIndividual = false)
             dao.updateServerPing(server.id, best)
             return@withContext best
         }

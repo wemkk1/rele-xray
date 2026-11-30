@@ -1551,7 +1551,7 @@ private fun ExpressiveServerItem(
                         verticalAlignment = Alignment.CenterVertically,
                         modifier = Modifier
                             .clip(CircleShape)
-                            .clickable(enabled = !server.isBalancer, onClick = onPing)
+                            .clickable(onClick = onPing)
                             .padding(horizontal = 4.dp, vertical = 2.dp)
                     ) {
                         if (isPinging) {
@@ -1559,8 +1559,12 @@ private fun ExpressiveServerItem(
                                 modifier = Modifier.size(13.dp),
                                 strokeWidth = 2.dp
                             )
-                        } else if (server.pingMs == -2L || (server.isBalancer && !server.rawXrayJson.isNullOrBlank())) {
-                            // Keep balancer server rows clean without extra Auto-Select / Xray JSON clutter
+                        } else if (server.pingMs == -2L) {
+                            Text(
+                                text = "· ${strings.pingLabel}",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
                         } else if (server.pingMs != null && server.pingMs >= 0L) {
                             Text(
                                 text = "· ${server.pingMs} ${strings.pingMsSuffix}",

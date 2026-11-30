@@ -98,7 +98,7 @@ enum class DnsProvider(
 }
 
 data class AppSettings(
-    val pingMethod: PingMethod = PingMethod.TCP,
+    val pingMethod: PingMethod = PingMethod.GET,
     val httpPingMode: HttpPingMode = HttpPingMode.DEFAULT,
     val pingTimeoutMs: Int = 3000,
     val pingTestUrl: String = "https://www.gstatic.com/generate_204",
@@ -113,6 +113,6 @@ data class AppSettings(
     val accentColor: AppAccentColor = defaultAppAccentColor(),
     val fontStyle: AppFontStyle = AppFontStyle.GOOGLE,
     val blurMode: AppBlurMode = AppBlurMode.GLASS,
-    val userAgent: String = "veyro-android/${BuildConfig.VERSION_NAME}",
+    val userAgent: String = "happ/4.12.0/android",
     val hwid: String = ""
 )

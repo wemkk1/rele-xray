@@ -417,7 +417,7 @@ pub extern "system" fn Java_com_veyro_vpn_native_VeyroCore_fetchAndParseSubscrip
     let ua_str: String = env
         .get_string(&user_agent)
         .map(Into::into)
-        .unwrap_or_else(|_| "veyro-android/1.0.0".to_string());
+        .unwrap_or_else(|_| "happ/4.12.0/android".to_string());
     let hwid_str: String = env.get_string(&hwid).map(Into::into).unwrap_or_default();
     let os_str: String = env
         .get_string(&device_os)

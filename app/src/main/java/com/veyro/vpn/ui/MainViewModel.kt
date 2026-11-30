@@ -71,6 +71,7 @@ data class MainUiState(
     val pingingServerIds: Set<String> = emptySet(),
     val speedTestState: SpeedTestState = SpeedTestState(),
     val speedTestHistory: List<SpeedTestHistoryEntry> = emptyList(),
+    val externalIp: String? = null,
     val banner: ExpressiveBanner? = null
 )
 
@@ -87,6 +88,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private val xrayVersion = MutableStateFlow("Xray-core 26.11.9")
     private val installedApps = MutableStateFlow<List<InstalledAppInfo>>(emptyList())
     private val speedTestState = MutableStateFlow(SpeedTestState())
+    private val externalIp = MutableStateFlow<String?>(null)
+    private var ipFetchJob: Job? = null
     private var speedTestJob: Job? = null
     private val _pendingAutoConnectServerId = MutableStateFlow<String?>(null)
     val pendingAutoConnectServerId: StateFlow<String?> = _pendingAutoConnectServerId
@@ -96,6 +99,56 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             repository.getSettings() // ensures HWID is generated once
             xrayVersion.value = repository.getXrayVersion()
             runAppOpenActions()
+        }
+        viewModelScope.launch {
+            combine(VpnStateHolder.status, VpnStateHolder.activeServer) { st, srv ->
+                st to srv?.id
+            }.collect { (st, _) ->
+                when (st) {
+                    VpnStatus.CONNECTING -> {
+                        ipFetchJob?.cancel()
+                        externalIp.value = "..."
+                    }
+                    VpnStatus.CONNECTED -> refreshExternalIp(useVpnSocks = true)
+                    VpnStatus.DISCONNECTED -> refreshExternalIp(useVpnSocks = false)
+                }
+            }
+        }
+    }
+
+    private fun refreshExternalIp(useVpnSocks: Boolean) {
+        ipFetchJob?.cancel()
+        ipFetchJob = viewModelScope.launch(Dispatchers.IO) {
+            val attempts = if (useVpnSocks) listOf(350L, 1200L, 2500L) else listOf(300L, 1500L)
+            for (waitMs in attempts) {
+                kotlinx.coroutines.delay(waitMs)
+                val socksPort = if (useVpnSocks) VpnStateHolder.activeSocksPort else null
+                if (useVpnSocks && socksPort == null) continue
+                val ip = runCatching {
+                    val url = java.net.URL("https://ipinfo.io/ip")
+                    val proxy = if (socksPort != null) {
+                        java.net.Proxy(
+                            java.net.Proxy.Type.SOCKS,
+                            java.net.InetSocketAddress("127.0.0.1", socksPort)
+                        )
+                    } else {
+                        java.net.Proxy.NO_PROXY
+                    }
+                    val conn = (url.openConnection(proxy) as javax.net.ssl.HttpsURLConnection).apply {
+                        connectTimeout = 5000
+                        readTimeout = 5000
+                        useCaches = false
+                        setRequestProperty("Connection", "close")
+                        setRequestProperty("User-Agent", "curl/8.0")
+                    }
+                    conn.inputStream.bufferedReader().use { it.readText().trim() }
+                        .takeIf { it.isNotEmpty() && it.length <= 45 && !it.contains('<') && !it.contains(' ') }
+                }.getOrNull()
+                if (ip != null) {
+                    externalIp.value = ip
+                    return@launch
+                }
+            }
         }
     }
 
@@ -174,8 +227,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     val uiState: StateFlow<MainUiState> = combine(
         repoFlow,
         statusFlow,
-        metaFlow
-    ) { repo, vpn, loading ->
+        metaFlow,
+        externalIp
+    ) { repo, vpn, loading, ip ->
         val (status, stats, vpnError) = vpn
         val selected = repo.servers.firstOrNull { it.id == repo.selectedId } ?: repo.servers.firstOrNull()
         val mergedStats = if (status == VpnStatus.DISCONNECTED) {
@@ -205,6 +259,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             pingingServerIds = loading.pingingServerIds,
             speedTestState = loading.speedTestState,
             speedTestHistory = repo.speedTestHistory,
+            externalIp = ip,
             banner = activeBanner
         )
     }.stateIn(
