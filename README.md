@@ -1,46 +1,46 @@
 # Veyro
 
-Современный Android VPN-клиент на базе **Xray-core** (`libXray`) и собственного **Rust TUN-моста** (`netstack-smoltcp` + `tun2`) с интерфейсом **Material 3 Expressive**.
+Modern Android VPN client powered by **Xray-core** (`libXray`) and a custom **Rust TUN bridge** (`netstack-smoltcp` + `tun2`) with a **Material 3 Expressive** UI.
 
-## Возможности
+## Features
 
-- **Протоколы:** VLESS (XTLS / Reality / XHTTP / Fragment), Hysteria2, а также JSON-подписки и балансировщики (`leastPing`, `leastLoad`, `roundRobin`, `random`).
-- **TUN-мост на Rust:** безопасная маршрутизация TCP/UDP-трафика через локальный SOCKS5 без root-доступа (`VpnService` + `veyro_core`).
-- **Маршрутизация и DNS:**
-  - Выбор DNS-сервера: **Cloudflare** (`1.1.1.1`), **Google** (`8.8.8.8`), **Yandex DNS** (`77.88.8.8`).
-  - Прямой обход (Direct) для трафика РФ (`.ru`, `.su`, `.рф`) и Китая (`.cn`).
-  - Per-app проксирование (исключение или выбор конкретных приложений).
-- **Быстрый доступ и аналитика:**
-  - Плитка в шторке Android (**Quick Settings Tile**).
-  - Виджет на главный экран.
-  - Встроенный **SpeedTest** с историей замеров и статистикой трафика.
-  - Импорт подписок через ссылки `veyro://`, буфер обмена, файл или QR-код.
-- **Безопасность:**
-  - Защита от SSRF и DNS-rebinding при загрузке подписок.
-  - Запрет cleartext HTTP (`network_security_config.xml`) и отправка HWID только по HTTPS.
-  - Изоляция локальных inbound-портов строго на `127.0.0.1`.
+- **Protocols:** VLESS (XTLS / Reality / XHTTP / Fragment), Hysteria2, JSON subscriptions, and routing balancers (`leastPing`, `leastLoad`, `roundRobin`, `random`).
+- **Rust TUN Bridge:** Safe TCP/UDP packet forwarding over local SOCKS5 without root access (`VpnService` + `veyro_core`).
+- **Routing & DNS:**
+  - Selectable DNS providers: **Cloudflare** (`1.1.1.1`), **Google** (`8.8.8.8`), **Yandex DNS** (`77.88.8.8`).
+  - Direct bypass rules for `.ru`/`.su`/`.рф` and `.cn` traffic.
+  - Per-app split tunneling (bypass or proxy selected apps).
+- **Quick Access & Analytics:**
+  - Android **Quick Settings Tile** for one-tap connect/disconnect.
+  - Home screen widget.
+  - Built-in **SpeedTest** with measurement history and traffic statistics.
+  - Import configs via `veyro://` deep links, clipboard, file, or QR code.
+- **Security:**
+  - SSRF and DNS-rebinding protection for subscription fetching.
+  - Cleartext HTTP disabled (`network_security_config.xml`), device HWID headers sent strictly over HTTPS.
+  - Local inbound ports strictly bound to `127.0.0.1`.
 
-## Стек
+## Tech Stack
 
 - **Android / UI:** Kotlin, Jetpack Compose (Material 3 Expressive), Room, DataStore, Glance Widget.
 - **Native Core (Rust):** `rust-core` (`jni`, `tokio`, `reqwest`, `netstack-smoltcp`, `tun2`, `serde_json`).
 - **Proxy Core:** `libXray` (`Xray-core`).
 
-## Сборка
+## Building
 
-### Требования
+### Prerequisites
 - **JDK 17**
-- **Android SDK** (compileSdk 35)
-- **Rust** + `cargo-ndk` с таргетами `aarch64-linux-android` и `armv7-linux-androideabi`
+- **Android SDK** (`compileSdk 35`)
+- **Rust** + `cargo-ndk` with `aarch64-linux-android` and `armv7-linux-androideabi` targets
 
-### Команды
+### Commands
 
 ```bash
-# Прогон тестов Rust-ядра
+# Run Rust core tests
 cd rust-core && cargo test
 
-# Сборка Release APK
+# Build Release APK
 ./gradlew assembleRelease
 ```
 
-Готовые APK находятся в `app/build/outputs/apk/release/`.
+Release APKs are output to `app/build/outputs/apk/release/`.
