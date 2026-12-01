@@ -59,6 +59,7 @@ class PreferencesManager(private val context: Context) {
         val TUN_ENABLED = booleanPreferencesKey("tun_enabled")
         val BYPASS_RU_TRAFFIC = booleanPreferencesKey("bypass_ru_traffic")
         val BLOCK_ADS = booleanPreferencesKey("block_ads")
+        val AUTO_CONNECT_ON_BOOT = booleanPreferencesKey("auto_connect_on_boot")
         val DNS_PROVIDER = stringPreferencesKey("dns_provider")
         val BYPASS_CN_TRAFFIC = booleanPreferencesKey("bypass_cn_traffic")
         val PER_APP_MODE = stringPreferencesKey("per_app_mode")
@@ -150,6 +151,7 @@ class PreferencesManager(private val context: Context) {
             tunEnabled = prefs[Keys.TUN_ENABLED] ?: true,
             bypassRuTraffic = prefs[Keys.BYPASS_RU_TRAFFIC] ?: false,
             blockAds = prefs[Keys.BLOCK_ADS] ?: false,
+            autoConnectOnBoot = prefs[Keys.AUTO_CONNECT_ON_BOOT] ?: false,
             dnsProvider = runCatching {
                 com.veyro.vpn.domain.model.DnsProvider.valueOf(
                     prefs[Keys.DNS_PROVIDER] ?: com.veyro.vpn.domain.model.DnsProvider.CLOUDFLARE.name
@@ -331,6 +333,10 @@ class PreferencesManager(private val context: Context) {
 
     suspend fun setBlockAds(enabled: Boolean) {
         context.dataStore.edit { it[Keys.BLOCK_ADS] = enabled }
+    }
+
+    suspend fun setAutoConnectOnBoot(enabled: Boolean) {
+        context.dataStore.edit { it[Keys.AUTO_CONNECT_ON_BOOT] = enabled }
     }
 
     suspend fun setDnsProvider(provider: com.veyro.vpn.domain.model.DnsProvider) {

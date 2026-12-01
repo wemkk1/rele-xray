@@ -91,6 +91,7 @@ class VeyroVpnService : VpnService() {
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         when (intent?.action) {
             ACTION_DISCONNECT -> {
+                AppLogBuffer.log("VPN", "Disconnect requested")
                 stopVpnInternal()
                 stopSelf()
                 return START_NOT_STICKY
@@ -98,6 +99,7 @@ class VeyroVpnService : VpnService() {
 
             ACTION_CONNECT, null -> {
                 val requestedServerId = intent?.getStringExtra(EXTRA_SERVER_ID)
+                AppLogBuffer.log("VPN", "Connect requested (serverId=${requestedServerId ?: "selected"})")
                 startForegroundCompat(buildNotification("Veyro", "...", "Отключить"))
                 val previousJob = connectJob
                 connectJob = serviceScope.launch {
@@ -110,6 +112,7 @@ class VeyroVpnService : VpnService() {
     }
 
     override fun onRevoke() {
+        AppLogBuffer.log("VPN", "VPN permission revoked by system")
         stopVpnInternal()
         stopSelf()
         super.onRevoke()

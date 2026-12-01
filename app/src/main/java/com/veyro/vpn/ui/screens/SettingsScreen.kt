@@ -1,6 +1,18 @@
 package com.veyro.vpn.ui.screens
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.launch
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.material.icons.rounded.CalendarMonth
+import androidx.compose.material.icons.rounded.DateRange
+import androidx.compose.material.icons.rounded.Download
+import androidx.compose.material.icons.rounded.NetworkCheck
+import androidx.compose.material.icons.rounded.Terminal
+import androidx.compose.material.icons.rounded.Today
+import androidx.compose.material.icons.rounded.Upload
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
@@ -156,6 +168,7 @@ private enum class SettingsPage {
     SPEEDTEST,
     XRAY,
     ABOUT,
+    LOGS,
     APPS
 }
 
@@ -170,6 +183,9 @@ fun SettingsScreen(
     onSetDnsProvider: (com.veyro.vpn.domain.model.DnsProvider) -> Unit,
     onSetBypassRuTraffic: (Boolean) -> Unit,
     onSetBlockAds: (Boolean) -> Unit = {},
+    onSetAutoConnectOnBoot: (Boolean) -> Unit = {},
+    onExportBackup: () -> String = { "[]" },
+    onImportBackup: (String, (Int) -> Unit) -> Unit = { _, cb -> cb(0) },
     onSetBypassCnTraffic: (Boolean) -> Unit,
     onSetPerAppMode: (PerAppMode) -> Unit,
     onOpenAppsPicker: () -> Unit,
@@ -273,6 +289,7 @@ fun SettingsScreen(
                 onSetDnsProvider = onSetDnsProvider,
                 onSetBypassRuTraffic = onSetBypassRuTraffic,
                 onSetBlockAds = onSetBlockAds,
+                onSetAutoConnectOnBoot = onSetAutoConnectOnBoot,
                 onSetBypassCnTraffic = onSetBypassCnTraffic,
                 onSetPerAppMode = onSetPerAppMode,
                 onOpenAppsPage = {
@@ -287,7 +304,14 @@ fun SettingsScreen(
                 uiState = uiState,
                 onOpenUrl = onOpenUrl,
                 onCheckUpdates = onCheckUpdates,
+                onOpenLogs = { currentPage = SettingsPage.LOGS },
+                onExportBackup = onExportBackup,
+                onImportBackup = onImportBackup,
                 onBack = { currentPage = SettingsPage.ROOT }
+            )
+
+            SettingsPage.LOGS -> LogsSettingsPage(
+                onBack = { currentPage = SettingsPage.ABOUT }
             )
 
             SettingsPage.APPS -> PerAppProxyPage(
@@ -922,6 +946,38 @@ private fun StatsSettingsPage(
                     )
                 }
 
+                val todayKey = remember { java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US).format(java.util.Date()) }
+                val monthKey = todayKey.take(7)
+                val yearKey = todayKey.take(4)
+                val history = uiState.usageAnalytics.dailyHistory
+                val dayBytes = history.filter { it.dateKey == todayKey }.sumOf { it.downloadBytes + it.uploadBytes }
+                val monthBytes = history.filter { it.dateKey.startsWith(monthKey) }.sumOf { it.downloadBytes + it.uploadBytes }
+                val yearBytes = history.filter { it.dateKey.startsWith(yearKey) }.sumOf { it.downloadBytes + it.uploadBytes }
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    StatBox(
+                        icon = Icons.Rounded.Today,
+                        label = if (uiState.settings.language == AppLanguage.RU) "Сегодня" else "Today",
+                        value = TrafficFormatter.formatBytes(dayBytes),
+                        modifier = Modifier.weight(1f)
+                    )
+                    StatBox(
+                        icon = Icons.Rounded.DateRange,
+                        label = if (uiState.settings.language == AppLanguage.RU) "Месяц" else "Month",
+                        value = TrafficFormatter.formatBytes(monthBytes),
+                        modifier = Modifier.weight(1f)
+                    )
+                    StatBox(
+                        icon = Icons.Rounded.CalendarMonth,
+                        label = if (uiState.settings.language == AppLanguage.RU) "Год" else "Year",
+                        value = TrafficFormatter.formatBytes(yearBytes),
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(12.dp)
@@ -1241,6 +1297,9 @@ private fun XraySettingsPage(
     onSetDnsProvider: (com.veyro.vpn.domain.model.DnsProvider) -> Unit,
     onSetBypassRuTraffic: (Boolean) -> Unit,
     onSetBlockAds: (Boolean) -> Unit = {},
+    onSetAutoConnectOnBoot: (Boolean) -> Unit = {},
+    onExportBackup: () -> String = { "[]" },
+    onImportBackup: (String, (Int) -> Unit) -> Unit = { _, cb -> cb(0) },
     onSetBypassCnTraffic: (Boolean) -> Unit,
     onSetPerAppMode: (PerAppMode) -> Unit,
     onOpenAppsPage: () -> Unit,
@@ -1556,6 +1615,64 @@ private fun XraySettingsPage(
                             onCheckedChange = onSetBlockAds
                         )
                     }
+
+                    HorizontalDivider(modifier = Modifier.padding(vertical = 12.dp))
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = if (settings.language == AppLanguage.RU) "Автоподключение при загрузке" else "Auto-connect on boot",
+                                style = MaterialTheme.typography.bodyLarge,
+                                fontWeight = FontWeight.Medium
+                            )
+                            Text(
+                                text = if (settings.language == AppLanguage.RU) "Подключать VPN после перезапуска телефона" else "Connect VPN after device reboot",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        Spacer(Modifier.width(12.dp))
+                        Switch(
+                            checked = settings.autoConnectOnBoot,
+                            onCheckedChange = onSetAutoConnectOnBoot
+                        )
+                    }
+
+                    HorizontalDivider(modifier = Modifier.padding(vertical = 12.dp))
+
+                    val vpnCtx = LocalContext.current
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable {
+                                runCatching {
+                                    vpnCtx.startActivity(
+                                        android.content.Intent(android.provider.Settings.ACTION_VPN_SETTINGS).apply {
+                                            addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+                                        }
+                                    )
+                                }
+                            }
+                            .padding(vertical = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "Always-On VPN",
+                                style = MaterialTheme.typography.bodyLarge,
+                                fontWeight = FontWeight.Medium
+                            )
+                            Text(
+                                text = if (settings.language == AppLanguage.RU) "Открыть системные настройки VPN Android" else "Open Android system VPN settings",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
                 }
             }
 
@@ -1711,8 +1828,49 @@ private fun AboutSettingsPage(
     uiState: MainUiState,
     onOpenUrl: (String) -> Unit,
     onCheckUpdates: () -> Unit,
+    onOpenLogs: () -> Unit = {},
+    onExportBackup: () -> String = { "[]" },
+    onImportBackup: (String, (Int) -> Unit) -> Unit = { _, cb -> cb(0) },
     onBack: () -> Unit
 ) {
+    val context = LocalContext.current
+    val exportLauncher = androidx.activity.compose.rememberLauncherForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.CreateDocument("application/json")
+    ) { uri ->
+        if (uri != null) {
+            runCatching {
+                context.contentResolver.openOutputStream(uri)?.use { out ->
+                    out.write(onExportBackup().toByteArray(Charsets.UTF_8))
+                }
+                android.widget.Toast.makeText(context, "Резервная копия сохранена", android.widget.Toast.LENGTH_SHORT).show()
+            }
+        }
+    }
+    val importLauncher = androidx.activity.compose.rememberLauncherForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        if (uri != null) {
+            runCatching {
+                val maxBytes = 1_048_576
+                val raw = context.contentResolver.openInputStream(uri)?.use { stream ->
+                    val buf = ByteArray(maxBytes + 1)
+                    var total = 0
+                    while (total < buf.size) {
+                        val read = stream.read(buf, total, buf.size - total)
+                        if (read <= 0) break
+                        total += read
+                    }
+                    if (total > maxBytes) error("Backup file too large")
+                    String(buf, 0, total, Charsets.UTF_8)
+                } ?: return@runCatching
+                onImportBackup(raw) { count ->
+                    android.widget.Toast.makeText(context, "Импортировано серверов: $count", android.widget.Toast.LENGTH_SHORT).show()
+                }
+            }.onFailure {
+                android.widget.Toast.makeText(context, "Ошибка импорта: файл повреждён или слишком большой", android.widget.Toast.LENGTH_SHORT).show()
+            }
+        }
+    }
     val strings = LocalStrings.current
     val coreStatusText = when (uiState.vpnStatus) {
         VpnStatus.CONNECTED -> strings.connected.lowercase()
@@ -1886,6 +2044,156 @@ private fun AboutSettingsPage(
                                 modifier = Modifier.size(20.dp)
                             )
                         }
+                    }
+                }
+            }
+            Surface(
+                onClick = onOpenLogs,
+                shape = RoundedCornerShape(6.dp),
+                color = MaterialTheme.colorScheme.surfaceContainerLow,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 18.dp, vertical = 16.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = if (uiState.settings.language == AppLanguage.RU) "Логи Xray / VPN" else "Xray / VPN Logs",
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Medium
+                        )
+                        Spacer(Modifier.height(3.dp))
+                        Text(
+                            text = if (uiState.settings.language == AppLanguage.RU) "Просмотр журнала подключений" else "View connection log",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    Icon(Icons.Rounded.Terminal, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                }
+            }
+            var diagRunning by remember { mutableStateOf(false) }
+            var diagResult by remember { mutableStateOf<String?>(null) }
+            val diagScope = rememberCoroutineScope()
+            Surface(
+                onClick = {
+                    if (!diagRunning) {
+                        diagRunning = true
+                        diagResult = null
+                        diagScope.launch(kotlinx.coroutines.Dispatchers.IO) {
+                            val res = runCatching {
+                                val t0 = System.currentTimeMillis()
+                                val conn = (java.net.URL("https://ipinfo.io/json").openConnection() as javax.net.ssl.HttpsURLConnection).apply {
+                                    connectTimeout = 5000
+                                    readTimeout = 5000
+                                    setRequestProperty("Accept", "application/json")
+                                }
+                                val body = conn.inputStream.use { stream ->
+                                    val buf = ByteArray(8192)
+                                    val n = stream.read(buf)
+                                    if (n > 0) String(buf, 0, n, Charsets.UTF_8) else "{}"
+                                }
+                                val rtt = System.currentTimeMillis() - t0
+                                val json = org.json.JSONObject(body)
+                                val ip = json.optString("ip", "—")
+                                val country = json.optString("country", "—")
+                                val org = json.optString("org", "—")
+                                "IP: $ip ($country)\nISP: $org\nDNS: ${uiState.settings.dnsProvider.name}\nRTT: ${rtt} ms"
+                            }.getOrElse { err ->
+                                "Ошибка проверки: ${err.message ?: "нет сети"}"
+                            }
+                            kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) {
+                                diagResult = res
+                                diagRunning = false
+                            }
+                        }
+                    }
+                },
+                shape = RoundedCornerShape(6.dp),
+                color = MaterialTheme.colorScheme.surfaceContainerLow,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 16.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = if (uiState.settings.language == AppLanguage.RU) "Диагностика соединения" else "Connection Diagnostics",
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.Medium
+                            )
+                            Spacer(Modifier.height(3.dp))
+                            Text(
+                                text = if (diagRunning) "Проверка IP и DNS..." else "Проверить внешний IP, страну, DNS и RTT",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        if (diagRunning) {
+                            CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp)
+                        } else {
+                            Icon(Icons.Rounded.NetworkCheck, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                        }
+                    }
+                    if (!diagResult.isNullOrBlank()) {
+                        Spacer(Modifier.height(10.dp))
+                        Text(
+                            text = diagResult!!,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.primary
+                        )
+                    }
+                }
+            }
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Surface(
+                    onClick = { exportLauncher.launch("veyro-backup.json") },
+                    shape = RoundedCornerShape(6.dp),
+                    color = MaterialTheme.colorScheme.surfaceContainerLow,
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 14.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.Center
+                    ) {
+                        Icon(Icons.Rounded.Upload, contentDescription = null, modifier = Modifier.size(18.dp), tint = MaterialTheme.colorScheme.primary)
+                        Spacer(Modifier.width(8.dp))
+                        Text(
+                            text = if (uiState.settings.language == AppLanguage.RU) "Экспорт" else "Export",
+                            style = MaterialTheme.typography.labelLarge,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                    }
+                }
+                Surface(
+                    onClick = { importLauncher.launch(arrayOf("application/json", "text/plain", "*/*")) },
+                    shape = RoundedCornerShape(6.dp),
+                    color = MaterialTheme.colorScheme.surfaceContainerLow,
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 14.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.Center
+                    ) {
+                        Icon(Icons.Rounded.Download, contentDescription = null, modifier = Modifier.size(18.dp), tint = MaterialTheme.colorScheme.primary)
+                        Spacer(Modifier.width(8.dp))
+                        Text(
+                            text = if (uiState.settings.language == AppLanguage.RU) "Импорт" else "Import",
+                            style = MaterialTheme.typography.labelLarge,
+                            fontWeight = FontWeight.SemiBold
+                        )
                     }
                 }
             }
@@ -2137,6 +2445,57 @@ private fun StatBox(
                     text = value,
                     style = MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.SemiBold
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun LogsSettingsPage(onBack: () -> Unit) {
+    val logs by com.veyro.vpn.vpn.AppLogBuffer.logs.collectAsState()
+    val context = LocalContext.current
+    SubpageScaffold(title = "Логи Xray / VPN", onBack = onBack) {
+        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Surface(
+                    onClick = {
+                        val clipboard = context.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
+                        clipboard.setPrimaryClip(android.content.ClipData.newPlainText("Veyro Logs", logs.joinToString("\n")))
+                        android.widget.Toast.makeText(context, "Логи скопированы", android.widget.Toast.LENGTH_SHORT).show()
+                    },
+                    shape = RoundedCornerShape(12.dp),
+                    color = MaterialTheme.colorScheme.primaryContainer,
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Box(Modifier.padding(vertical = 12.dp), contentAlignment = Alignment.Center) {
+                        Text("Копировать", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onPrimaryContainer)
+                    }
+                }
+                Surface(
+                    onClick = { com.veyro.vpn.vpn.AppLogBuffer.clear() },
+                    shape = RoundedCornerShape(12.dp),
+                    color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Box(Modifier.padding(vertical = 12.dp), contentAlignment = Alignment.Center) {
+                        Text("Очистить", style = MaterialTheme.typography.labelLarge)
+                    }
+                }
+            }
+            Surface(
+                shape = RoundedCornerShape(14.dp),
+                color = MaterialTheme.colorScheme.surfaceContainerLow,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Text(
+                    text = if (logs.isEmpty()) "Журнал пуст. Подключитесь к VPN, чтобы увидеть события." else logs.joinToString("\n"),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(14.dp)
                 )
             }
         }

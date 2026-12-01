@@ -717,6 +717,12 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    fun setAutoConnectOnBoot(enabled: Boolean) {
+        viewModelScope.launch {
+            repository.setAutoConnectOnBoot(enabled)
+        }
+    }
+
     fun setBypassCnTraffic(enabled: Boolean) {
         viewModelScope.launch {
             repository.setBypassCnTraffic(enabled)
@@ -828,6 +834,24 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             } else {
                 current
             }
+        }
+    }
+
+    fun exportBackupJson(): String {
+        val json = kotlinx.serialization.json.Json { prettyPrint = true; ignoreUnknownKeys = true }
+        val serializer = kotlinx.serialization.builtins.ListSerializer(ServerConfig.serializer())
+        return json.encodeToString(serializer, uiState.value.servers)
+    }
+
+    fun importBackupJson(raw: String, onDone: (Int) -> Unit) {
+        viewModelScope.launch {
+            val json = kotlinx.serialization.json.Json { ignoreUnknownKeys = true }
+            val serializer = kotlinx.serialization.builtins.ListSerializer(ServerConfig.serializer())
+            val imported = runCatching { json.decodeFromString(serializer, raw) }.getOrNull().orEmpty()
+            val existingIds = uiState.value.servers.map { it.id }.toSet()
+            val newServers = imported.filter { it.id !in existingIds }
+            val added = repository.importBackupServers(newServers)
+            onDone(added)
         }
     }
 

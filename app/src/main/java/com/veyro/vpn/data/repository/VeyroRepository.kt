@@ -368,6 +368,43 @@ class VeyroRepository(
         }
     }
 
+    suspend fun importBackupServers(servers: List<ServerConfig>): Int = withContext(Dispatchers.IO) {
+        val sanitized = servers
+            .asSequence()
+            .filter { s ->
+                s.id.isNotBlank() &&
+                    s.id.length <= 128 &&
+                    s.address.isNotBlank() &&
+                    s.address.length <= 255 &&
+                    !s.address.any { it.isISOControl() || it.isWhitespace() } &&
+                    s.port in 1..65535 &&
+                    s.uuid.isNotBlank() &&
+                    s.uuid.length <= 128 &&
+                    !s.name.any { it.isISOControl() }
+            }
+            .take(500)
+            .map { it.copy(subscriptionId = LOCAL_SUBSCRIPTION_ID, name = it.name.take(120)) }
+            .toList()
+        if (sanitized.isEmpty()) return@withContext 0
+        if (dao.getSubscriptionById(LOCAL_SUBSCRIPTION_ID) == null) {
+            dao.insertSubscription(
+                SubscriptionEntity(
+                    id = LOCAL_SUBSCRIPTION_ID,
+                    name = "Imported",
+                    description = null,
+                    usedTrafficBytes = null,
+                    totalTrafficBytes = null,
+                    expireTimestamp = null,
+                    url = "",
+                    lastUpdated = System.currentTimeMillis(),
+                    isLocal = true
+                )
+            )
+        }
+        dao.insertServers(sanitized.map { ServerEntity.fromDomain(it) })
+        sanitized.size
+    }
+
     suspend fun deleteSubscription(subscriptionId: String) {
         HttpPingEngine.stopProbeIfActive()
         dao.deleteSubscription(subscriptionId)
@@ -572,6 +609,7 @@ class VeyroRepository(
     suspend fun setDnsProvider(provider: com.veyro.vpn.domain.model.DnsProvider) = prefs.setDnsProvider(provider)
     suspend fun setBypassRuTraffic(enabled: Boolean) = prefs.setBypassRuTraffic(enabled)
     suspend fun setBlockAds(enabled: Boolean) = prefs.setBlockAds(enabled)
+    suspend fun setAutoConnectOnBoot(enabled: Boolean) = prefs.setAutoConnectOnBoot(enabled)
     suspend fun setBypassCnTraffic(enabled: Boolean) = prefs.setBypassCnTraffic(enabled)
     suspend fun setPerAppMode(mode: PerAppMode) = prefs.setPerAppMode(mode)
     suspend fun setSelectedAppPackages(packages: Set<String>) = prefs.setSelectedAppPackages(packages)
