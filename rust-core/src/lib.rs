@@ -453,12 +453,17 @@ pub extern "system" fn Java_com_veyro_vpn_native_VeyroCore_fetchAndParseSubscrip
             insert_header(&mut headers, "x-device-model", &model_str);
             insert_header(&mut headers, "x-app-version", &app_ver_str);
         }
+        let sends_device_headers = headers.keys().any(|name| name.as_str().starts_with("x-"));
+        let subscription_origin = parsed_url.origin();
         let redirect_policy = Policy::custom(move |attempt| {
             if attempt.previous().len() >= 5 {
                 return attempt.stop();
             }
             if initial_is_https && !attempt.url().scheme().eq_ignore_ascii_case("https") {
                 return attempt.error("Blocked HTTPS to HTTP redirect downgrade");
+            }
+            if sends_device_headers && attempt.url().origin() != subscription_origin {
+                return attempt.error("Blocked cross-origin redirect with subscription device headers");
             }
             if is_disallowed_subscription_host(attempt.url()) {
                 attempt.error("Blocked redirect to unsafe host")

@@ -1,5 +1,8 @@
 <resources>
     <string name="app_name">Veyro</string>
+    <string name="confirm_external_import_title">Импорт из внешней ссылки</string>
+    <string name="confirm_external_import_message">Добавить конфигурацию или подписку из открытой ссылки?</string>
+    <string name="confirm_external_import_action">Импортировать</string>
     <string name="widget_description">Быстрое управление VPN-подключением Veyro</string>
     <string name="vpn_notification_channel_name">Veyro VPN</string>
     <string name="vpn_notification_channel_desc">Статус активного VPN-подключения и статистика трафика</string>

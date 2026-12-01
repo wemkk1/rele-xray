@@ -36,6 +36,7 @@ import com.veyro.vpn.vpn.VpnStateHolder
 import com.veyro.vpn.xray.SpeedTestEngine
 import com.veyro.vpn.xray.SpeedTestPhase
 import com.veyro.vpn.xray.SpeedTestState
+import com.veyro.vpn.util.readImportText
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -170,7 +171,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                     setRequestProperty("Accept", "application/vnd.github+json")
                     setRequestProperty("User-Agent", "Veyro-Android")
                 }
-                val body = conn.inputStream.bufferedReader().use { it.readText() }
+                val body = conn.inputStream.use { it.readImportText(2 * 1024 * 1024) }
                 val root = org.json.JSONObject(body)
                 val tag = root.optString("tag_name", "").trim().removePrefix("v").removePrefix("V")
                 val htmlUrl = root.optString("html_url", "").trim()
@@ -210,7 +211,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                     setRequestProperty("Accept", "application/vnd.github+json")
                     setRequestProperty("User-Agent", "Veyro-Android")
                 }
-                val body = conn.inputStream.bufferedReader().use { it.readText() }
+                val body = conn.inputStream.use { it.readImportText(2 * 1024 * 1024) }
                 val root = org.json.JSONObject(body)
                 val tag = root.optString("tag_name", "").trim().removePrefix("v").removePrefix("V")
                 val htmlUrl = root.optString("html_url", "").trim()

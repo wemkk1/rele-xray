@@ -92,6 +92,11 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.lifecycleScope
+import com.veyro.vpn.util.readImportText
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import com.veyro.vpn.domain.model.AppBlurMode
 import com.veyro.vpn.domain.model.BannerKind
 import com.veyro.vpn.domain.model.ExpressiveBanner
@@ -110,6 +115,44 @@ import com.veyro.vpn.ui.theme.VeyroTheme
 import com.veyro.vpn.vpn.VeyroVpnService
 
 class MainActivity : ComponentActivity() {
+    private var updateDownloading = false
+    private var pendingUpdate: java.io.File? = null
+
+    private fun downloadUpdate() {
+        if (updateDownloading) return
+        updateDownloading = true
+        android.widget.Toast.makeText(this, "Скачивание обновления…", android.widget.Toast.LENGTH_LONG).show()
+        lifecycleScope.launch {
+            try {
+                pendingUpdate = withContext(Dispatchers.IO) {
+                    com.veyro.vpn.util.AppUpdater.download(this@MainActivity)
+                }
+                installUpdate()
+            } catch (error: Exception) {
+                android.widget.Toast.makeText(this@MainActivity, "Не удалось обновить приложение", android.widget.Toast.LENGTH_LONG).show()
+            } finally { updateDownloading = false }
+        }
+    }
+
+    private fun installUpdate() {
+        val file = pendingUpdate ?: return
+        if (!packageManager.canRequestPackageInstalls()) {
+            startActivity(Intent(android.provider.Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+                Uri.parse("package:$packageName")))
+            return
+        }
+        val uri = androidx.core.content.FileProvider.getUriForFile(this, "$packageName.updates", file)
+        pendingUpdate = null
+        startActivity(Intent(Intent.ACTION_VIEW).setDataAndType(uri, "application/vnd.android.package-archive")
+            .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION))
+    }
+
+    override fun onResume() {
+        super.onResume()
+        if (pendingUpdate != null && packageManager.canRequestPackageInstalls()) {
+            runCatching { installUpdate() }
+        }
+    }
 
     private val viewModel: MainViewModel by viewModels()
 
@@ -200,19 +243,30 @@ class MainActivity : ComponentActivity() {
                     contract = ActivityResultContracts.OpenDocument()
                 ) { uri: Uri? ->
                     if (uri != null) {
-                        runCatching {
-                            contentResolver.openInputStream(uri)?.bufferedReader()?.use { reader ->
-                                reader.readText().take(2 * 1024 * 1024)
+                        lifecycleScope.launch {
+                            val content = withContext(Dispatchers.IO) {
+                                runCatching {
+                                    contentResolver.openInputStream(uri)?.use { it.readImportText(2 * 1024 * 1024) }
+                                }.getOrNull()
                             }
-                        }.getOrNull()?.takeIf { it.isNotBlank() }?.let { content ->
-                            viewModel.importFromClipboard(content)
+                            if (content.isNullOrBlank()) {
+                                android.widget.Toast.makeText(
+                                    this@MainActivity,
+                                    "Не удалось прочитать файл импорта",
+                                    android.widget.Toast.LENGTH_SHORT
+                                ).show()
+                            } else {
+                                viewModel.importFromClipboard(content)
+                            }
                         }
                     }
                 }
 
                 val openExternalUrl = { rawUrl: String ->
                     val trimmed = rawUrl.trim()
-                    if (trimmed.length <= 2048 && !trimmed.any { it.isISOControl() || it.isWhitespace() }) {
+                    if (trimmed.startsWith("https://github.com/wemkk1/veyro-xray/releases/")) {
+                        downloadUpdate()
+                    } else if (trimmed.length <= 2048 && !trimmed.any { it.isISOControl() || it.isWhitespace() }) {
                         val parsed = runCatching { Uri.parse(trimmed) }.getOrNull()
                         val scheme = parsed?.scheme?.lowercase()
                         val host = parsed?.host?.trim()
@@ -427,10 +481,20 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun processDeepLinkIntent(intent: Intent?) {
-        val uri = intent?.data ?: return
+        if (intent?.action != Intent.ACTION_VIEW) return
+        val uri = intent.data ?: return
         if (uri.scheme.equals("veyro", ignoreCase = true)) {
-            viewModel.handleDeepLink(uri.toString())
             intent.data = null
+            val link = uri.toString()
+            if (link.length > 64 * 1024) return
+            android.app.AlertDialog.Builder(this)
+                .setTitle(R.string.confirm_external_import_title)
+                .setMessage(R.string.confirm_external_import_message)
+                .setNegativeButton(android.R.string.cancel, null)
+                .setPositiveButton(R.string.confirm_external_import_action) { _, _ ->
+                    viewModel.handleDeepLink(link)
+                }
+                .show()
         }
     }
 }

@@ -5,7 +5,10 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.rememberCoroutineScope
+import com.veyro.vpn.util.readImportText
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.material.icons.rounded.CalendarMonth
 import androidx.compose.material.icons.rounded.DateRange
@@ -2164,6 +2167,7 @@ private fun AboutSettingsPage(
     onBack: () -> Unit
 ) {
     val context = LocalContext.current
+    val importScope = rememberCoroutineScope()
     val exportLauncher = androidx.activity.compose.rememberLauncherForActivityResult(
         androidx.activity.result.contract.ActivityResultContracts.CreateDocument("application/json")
     ) { uri ->
@@ -2180,24 +2184,19 @@ private fun AboutSettingsPage(
         androidx.activity.result.contract.ActivityResultContracts.OpenDocument()
     ) { uri ->
         if (uri != null) {
-            runCatching {
-                val maxBytes = 1_048_576
-                val raw = context.contentResolver.openInputStream(uri)?.use { stream ->
-                    val buf = ByteArray(maxBytes + 1)
-                    var total = 0
-                    while (total < buf.size) {
-                        val read = stream.read(buf, total, buf.size - total)
-                        if (read <= 0) break
-                        total += read
-                    }
-                    if (total > maxBytes) error("Backup file too large")
-                    String(buf, 0, total, Charsets.UTF_8)
-                } ?: return@runCatching
-                onImportBackup(raw) { count ->
-                    android.widget.Toast.makeText(context, "Импортировано серверов: $count", android.widget.Toast.LENGTH_SHORT).show()
+            importScope.launch {
+                val raw = withContext(Dispatchers.IO) {
+                    runCatching {
+                        context.contentResolver.openInputStream(uri)?.use { it.readImportText(1_048_576) }
+                    }.getOrNull()
                 }
-            }.onFailure {
-                android.widget.Toast.makeText(context, "Ошибка импорта: файл повреждён или слишком большой", android.widget.Toast.LENGTH_SHORT).show()
+                if (raw == null) {
+                    android.widget.Toast.makeText(context, "Ошибка импорта: файл повреждён или слишком большой", android.widget.Toast.LENGTH_SHORT).show()
+                } else {
+                    onImportBackup(raw) { count ->
+                        android.widget.Toast.makeText(context, "Импортировано серверов: $count", android.widget.Toast.LENGTH_SHORT).show()
+                    }
+                }
             }
         }
     }
