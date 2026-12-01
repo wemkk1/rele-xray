@@ -582,11 +582,7 @@ private fun BottomConnectPill(
         animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy),
         label = "connectPillScale"
     )
-    val topCorner by animateDpAsState(
-        targetValue = if (status == VpnStatus.CONNECTED) 32.dp else 8.dp,
-        animationSpec = spring(dampingRatio = 0.68f, stiffness = Spring.StiffnessMediumLow),
-        label = "connectPillTopCorner"
-    )
+    val topCorner = 8.dp
 
     Surface(
         onClick = onClick,

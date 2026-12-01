@@ -703,6 +703,49 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    fun setCustomDns(dns: String) {
+        viewModelScope.launch {
+            repository.setCustomDns(dns)
+            restartTunnelIfConnected()
+        }
+    }
+
+    fun togglePinnedServer(serverId: String) {
+        viewModelScope.launch {
+            repository.togglePinnedServer(serverId)
+        }
+    }
+
+    fun deleteServer(serverId: String) {
+        viewModelScope.launch {
+            repository.deleteServer(serverId)
+        }
+    }
+
+    fun setSpooferMode(mode: com.veyro.vpn.domain.model.SpooferMode) {
+        viewModelScope.launch {
+            repository.setSpooferMode(mode)
+        }
+    }
+
+    fun setSendHwid(enabled: Boolean) {
+        viewModelScope.launch {
+            repository.setSendHwid(enabled)
+        }
+    }
+
+    fun updateSpoofField(field: String, value: String) {
+        viewModelScope.launch {
+            repository.updateSpoofField(field, value)
+        }
+    }
+
+    fun regenerateSpoofIdentity() {
+        viewModelScope.launch {
+            repository.regenerateSpoofIdentity()
+        }
+    }
+
     fun setBypassRuTraffic(enabled: Boolean) {
         viewModelScope.launch {
             repository.setBypassRuTraffic(enabled)

@@ -161,7 +161,14 @@ class VeyroVpnService : VpnService() {
             }
             Os.setenv("XRAY_LOCATION_ASSET", filesDir.absolutePath, true)
             val dialerController = LibXrayManager.registerDialer { fd -> protect(fd) }
-            LibXrayManager.setDns(dialerController, settings.dnsProvider.xrayDns)
+            val rawCustomDns = settings.customDns.trim()
+                .filter { !it.isISOControl() && !it.isWhitespace() }
+                .take(256)
+            val isIpCustomDns = rawCustomDns.isNotEmpty() && runCatching {
+                !rawCustomDns.contains("://") && (rawCustomDns.count { it == '.' } == 3 && rawCustomDns.split('.').all { it.toIntOrNull() in 0..255 })
+            }.getOrDefault(false)
+            val effectiveBootstrapDns = if (isIpCustomDns) "$rawCustomDns:53" else settings.dnsProvider.xrayDns
+            LibXrayManager.setDns(dialerController, effectiveBootstrapDns)
 
             val socksPort = pickAvailablePort(10808)
             val httpPort = pickAvailablePort(10809, exclude = setOf(socksPort))
@@ -201,9 +208,24 @@ class VeyroVpnService : VpnService() {
             if (xrayConfigJson.isBlank()) {
                 throw IllegalStateException("Failed to build Xray config")
             }
+            val finalXrayJson = if (rawCustomDns.isNotEmpty()) {
+                runCatching {
+                    val root = org.json.JSONObject(xrayConfigJson)
+                    val dnsObj = root.optJSONObject("dns") ?: org.json.JSONObject()
+                    val servers = org.json.JSONArray().apply {
+                        put(rawCustomDns)
+                        put(settings.dnsProvider.primaryIp)
+                    }
+                    dnsObj.put("servers", servers)
+                    root.put("dns", dnsObj)
+                    root.toString()
+                }.getOrDefault(xrayConfigJson)
+            } else {
+                xrayConfigJson
+            }
             // Remove any legacy plaintext config from previous versions; pass config only in memory
             File(filesDir, "config.json").delete()
-            LibXrayManager.runXray(xrayConfigJson)
+            LibXrayManager.runXray(finalXrayJson)
 
             if (settings.tunEnabled) {
                 val builder = Builder()
@@ -213,7 +235,7 @@ class VeyroVpnService : VpnService() {
                     .addRoute("0.0.0.0", 0)
                     .addAddress(TUN_IPV6_ADDRESS, 128)
                     .addRoute("::", 0)
-                    .addDnsServer(settings.dnsProvider.primaryIp)
+                    .addDnsServer(if (isIpCustomDns) rawCustomDns else settings.dnsProvider.primaryIp)
                     .addDnsServer(settings.dnsProvider.secondaryIp)
 
                 when (settings.perAppMode) {

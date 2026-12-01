@@ -61,9 +61,11 @@ class PreferencesManager(private val context: Context) {
         val BLOCK_ADS = booleanPreferencesKey("block_ads")
         val AUTO_CONNECT_ON_BOOT = booleanPreferencesKey("auto_connect_on_boot")
         val DNS_PROVIDER = stringPreferencesKey("dns_provider")
+        val CUSTOM_DNS = stringPreferencesKey("custom_dns")
         val BYPASS_CN_TRAFFIC = booleanPreferencesKey("bypass_cn_traffic")
         val PER_APP_MODE = stringPreferencesKey("per_app_mode")
         val SELECTED_APP_PACKAGES = stringSetPreferencesKey("selected_app_packages")
+        val PINNED_SERVER_IDS = stringSetPreferencesKey("pinned_server_ids")
         val APP_LANGUAGE = stringPreferencesKey("app_language")
         val THEME_MODE = stringPreferencesKey("theme_mode")
         val ACCENT_COLOR = stringPreferencesKey("accent_color")
@@ -72,6 +74,14 @@ class PreferencesManager(private val context: Context) {
         val BLUR_PERCENT = intPreferencesKey("blur_percent")
 
         val USER_AGENT = stringPreferencesKey("user_agent")
+        val SPOOFER_MODE = stringPreferencesKey("spoofer_mode")
+        val SEND_HWID = booleanPreferencesKey("send_hwid")
+        val SPOOF_APP_VERSION = stringPreferencesKey("spoof_app_version")
+        val SPOOF_LANG = stringPreferencesKey("spoof_lang")
+        val SPOOF_OS = stringPreferencesKey("spoof_os")
+        val SPOOF_OS_VERSION = stringPreferencesKey("spoof_os_version")
+        val SPOOF_DEVICE_MODEL = stringPreferencesKey("spoof_device_model")
+        val SPOOF_USER_ID = stringPreferencesKey("spoof_user_id")
         val HWID = stringPreferencesKey("hwid")
     }
 
@@ -159,8 +169,10 @@ class PreferencesManager(private val context: Context) {
                 )
             }.getOrDefault(com.veyro.vpn.domain.model.DnsProvider.CLOUDFLARE),
             bypassCnTraffic = prefs[Keys.BYPASS_CN_TRAFFIC] ?: false,
+            customDns = prefs[Keys.CUSTOM_DNS].orEmpty(),
             perAppMode = perAppMode,
             selectedAppPackages = prefs[Keys.SELECTED_APP_PACKAGES] ?: emptySet(),
+            pinnedServerIds = prefs[Keys.PINNED_SERVER_IDS] ?: emptySet(),
             language = AppLanguage.fromCode(prefs[Keys.APP_LANGUAGE]),
             themeMode = themeMode,
             accentColor = accentColor,
@@ -174,6 +186,18 @@ class PreferencesManager(private val context: Context) {
             }).coerceIn(0, 100),
             userAgent = prefs[Keys.USER_AGENT]?.ifBlank { null }
                 ?: "happ/4.12.0/android",
+            spooferMode = runCatching {
+                com.veyro.vpn.domain.model.SpooferMode.valueOf(
+                    prefs[Keys.SPOOFER_MODE] ?: com.veyro.vpn.domain.model.SpooferMode.HAPP.name
+                )
+            }.getOrDefault(com.veyro.vpn.domain.model.SpooferMode.HAPP),
+            sendHwid = prefs[Keys.SEND_HWID] ?: true,
+            spoofAppVersion = prefs[Keys.SPOOF_APP_VERSION]?.ifBlank { null } ?: "4.11.2",
+            spoofLang = prefs[Keys.SPOOF_LANG]?.ifBlank { null } ?: "ru",
+            spoofOs = prefs[Keys.SPOOF_OS]?.ifBlank { null } ?: "Android",
+            spoofOsVersion = prefs[Keys.SPOOF_OS_VERSION]?.ifBlank { null } ?: "17",
+            spoofDeviceModel = prefs[Keys.SPOOF_DEVICE_MODEL]?.ifBlank { null } ?: "${android.os.Build.MODEL}",
+            spoofUserId = prefs[Keys.SPOOF_USER_ID]?.ifBlank { null } ?: "53523244837024551184",
             hwid = savedHwid
         )
     }
@@ -348,6 +372,66 @@ class PreferencesManager(private val context: Context) {
 
     suspend fun setDnsProvider(provider: com.veyro.vpn.domain.model.DnsProvider) {
         context.dataStore.edit { it[Keys.DNS_PROVIDER] = provider.name }
+    }
+
+    suspend fun setCustomDns(dns: String) {
+        val trimmed = dns.trim().take(256)
+        val clean = if (trimmed.isEmpty()) {
+            ""
+        } else {
+            val allowed = trimmed.all { it in 'a'..'z' || it in 'A'..'Z' || it in '0'..'9' || it in ".:/_-[]" }
+            val hasSchemeOrHost = trimmed.startsWith("https://", ignoreCase = true) ||
+                trimmed.startsWith("tls://", ignoreCase = true) ||
+                (!trimmed.contains("://") && trimmed.contains('.'))
+            if (allowed && hasSchemeOrHost) trimmed else ""
+        }
+        context.dataStore.edit { it[Keys.CUSTOM_DNS] = clean }
+    }
+
+    suspend fun togglePinnedServer(serverId: String) {
+        context.dataStore.edit { prefs ->
+            val current = prefs[Keys.PINNED_SERVER_IDS] ?: emptySet()
+            prefs[Keys.PINNED_SERVER_IDS] = if (serverId in current) current - serverId else current + serverId
+        }
+    }
+
+    suspend fun setSpooferMode(mode: com.veyro.vpn.domain.model.SpooferMode) {
+        context.dataStore.edit { prefs ->
+            prefs[Keys.SPOOFER_MODE] = mode.name
+            prefs[Keys.USER_AGENT] = when (mode) {
+                com.veyro.vpn.domain.model.SpooferMode.HAPP -> "happ/4.12.0/android"
+                com.veyro.vpn.domain.model.SpooferMode.INCY -> "INCY/2.0/android"
+                com.veyro.vpn.domain.model.SpooferMode.DISABLED -> "Veyro/android"
+            }
+        }
+    }
+
+    suspend fun setSendHwid(enabled: Boolean) {
+        context.dataStore.edit { it[Keys.SEND_HWID] = enabled }
+    }
+
+    suspend fun updateSpoofField(field: String, value: String) {
+        val clean = value.trim().filter { !it.isISOControl() }.take(64)
+        context.dataStore.edit { prefs ->
+            when (field) {
+                "appVersion" -> prefs[Keys.SPOOF_APP_VERSION] = clean.ifBlank { "4.11.2" }
+                "lang" -> prefs[Keys.SPOOF_LANG] = clean.ifBlank { "ru" }
+                "os" -> prefs[Keys.SPOOF_OS] = clean.ifBlank { "Android" }
+                "osVersion" -> prefs[Keys.SPOOF_OS_VERSION] = clean.ifBlank { "17" }
+                "deviceModel" -> prefs[Keys.SPOOF_DEVICE_MODEL] = clean.ifBlank { "Pixel 7 Pro" }
+                "userId" -> prefs[Keys.SPOOF_USER_ID] = clean.ifBlank { "53523244837024551184" }
+                "hwid" -> if (clean.isNotBlank()) prefs[Keys.HWID] = clean
+            }
+        }
+    }
+
+    suspend fun regenerateSpoofIdentity() {
+        val newHwid = java.util.UUID.randomUUID().toString().replace("-", "").take(16)
+        val newUserId = (1..20).joinToString("") { kotlin.random.Random.nextInt(0, 10).toString() }
+        context.dataStore.edit { prefs ->
+            prefs[Keys.HWID] = newHwid
+            prefs[Keys.SPOOF_USER_ID] = newUserId
+        }
     }
 
     suspend fun setBypassCnTraffic(enabled: Boolean) {

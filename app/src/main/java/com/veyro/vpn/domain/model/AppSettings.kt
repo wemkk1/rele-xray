@@ -97,6 +97,12 @@ enum class DnsProvider(
     YANDEX("Yandex DNS", "77.88.8.8", "77.88.8.1", "77.88.8.8:53")
 }
 
+enum class SpooferMode(val displayName: String) {
+    HAPP("Happ"),
+    INCY("INCY"),
+    DISABLED("Отключено")
+}
+
 data class AppSettings(
     val pingMethod: PingMethod = PingMethod.GET,
     val httpPingMode: HttpPingMode = HttpPingMode.DEFAULT,
@@ -104,12 +110,14 @@ data class AppSettings(
     val pingTestUrl: String = "https://www.gstatic.com/generate_204",
     val tunEnabled: Boolean = true,
     val dnsProvider: DnsProvider = DnsProvider.CLOUDFLARE,
+    val customDns: String = "",
     val bypassRuTraffic: Boolean = false,
     val bypassCnTraffic: Boolean = false,
     val blockAds: Boolean = false,
     val autoConnectOnBoot: Boolean = false,
     val perAppMode: PerAppMode = PerAppMode.BYPASS_SELECTED,
     val selectedAppPackages: Set<String> = emptySet(),
+    val pinnedServerIds: Set<String> = emptySet(),
     val language: AppLanguage = AppLanguage.RU,
     val themeMode: AppThemeMode = AppThemeMode.SYSTEM,
     val accentColor: AppAccentColor = defaultAppAccentColor(),
@@ -117,5 +125,13 @@ data class AppSettings(
     val blurMode: AppBlurMode = AppBlurMode.GLASS,
     val blurPercent: Int = 60,
     val userAgent: String = "happ/4.12.0/android",
+    val spooferMode: SpooferMode = SpooferMode.HAPP,
+    val sendHwid: Boolean = true,
+    val spoofAppVersion: String = "4.11.2",
+    val spoofLang: String = "ru",
+    val spoofOs: String = "Android",
+    val spoofOsVersion: String = "17",
+    val spoofDeviceModel: String = "Pixel 7 Pro",
+    val spoofUserId: String = "53523244837024551184",
     val hwid: String = ""
 )

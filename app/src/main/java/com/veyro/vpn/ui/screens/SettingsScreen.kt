@@ -9,7 +9,15 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.material.icons.rounded.CalendarMonth
 import androidx.compose.material.icons.rounded.DateRange
 import androidx.compose.material.icons.rounded.Download
+import androidx.compose.material.icons.rounded.Block
+import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.Dns
+import androidx.compose.material.icons.rounded.Edit
+import androidx.compose.material.icons.rounded.KeyboardArrowDown
+import androidx.compose.material.icons.rounded.KeyboardArrowUp
 import androidx.compose.material.icons.rounded.NetworkCheck
+import androidx.compose.material.icons.rounded.Refresh
+import androidx.compose.material.icons.rounded.Smartphone
 import androidx.compose.material.icons.rounded.Terminal
 import androidx.compose.material.icons.rounded.Today
 import androidx.compose.material.icons.rounded.Upload
@@ -181,6 +189,11 @@ fun SettingsScreen(
     onSetPingTestUrl: (String) -> Unit,
     onSetTunEnabled: (Boolean) -> Unit,
     onSetDnsProvider: (com.veyro.vpn.domain.model.DnsProvider) -> Unit,
+    onSetCustomDns: (String) -> Unit = {},
+    onSetSpooferMode: (com.veyro.vpn.domain.model.SpooferMode) -> Unit = {},
+    onSetSendHwid: (Boolean) -> Unit = {},
+    onUpdateSpoofField: (String, String) -> Unit = { _, _ -> },
+    onRegenerateSpoofIdentity: () -> Unit = {},
     onSetBypassRuTraffic: (Boolean) -> Unit,
     onSetBlockAds: (Boolean) -> Unit = {},
     onSetAutoConnectOnBoot: (Boolean) -> Unit = {},
@@ -290,6 +303,11 @@ fun SettingsScreen(
                 uiState = uiState,
                 onSetTunEnabled = onSetTunEnabled,
                 onSetDnsProvider = onSetDnsProvider,
+                onSetCustomDns = onSetCustomDns,
+                onSetSpooferMode = onSetSpooferMode,
+                onSetSendHwid = onSetSendHwid,
+                onUpdateSpoofField = onUpdateSpoofField,
+                onRegenerateSpoofIdentity = onRegenerateSpoofIdentity,
                 onSetBypassRuTraffic = onSetBypassRuTraffic,
                 onSetBlockAds = onSetBlockAds,
                 onSetAutoConnectOnBoot = onSetAutoConnectOnBoot,
@@ -1278,6 +1296,11 @@ private fun XraySettingsPage(
     uiState: MainUiState,
     onSetTunEnabled: (Boolean) -> Unit,
     onSetDnsProvider: (com.veyro.vpn.domain.model.DnsProvider) -> Unit,
+    onSetCustomDns: (String) -> Unit = {},
+    onSetSpooferMode: (com.veyro.vpn.domain.model.SpooferMode) -> Unit = {},
+    onSetSendHwid: (Boolean) -> Unit = {},
+    onUpdateSpoofField: (String, String) -> Unit = { _, _ -> },
+    onRegenerateSpoofIdentity: () -> Unit = {},
     onSetBypassRuTraffic: (Boolean) -> Unit,
     onSetBlockAds: (Boolean) -> Unit = {},
     onSetAutoConnectOnBoot: (Boolean) -> Unit = {},
@@ -1292,16 +1315,6 @@ private fun XraySettingsPage(
 ) {
     val strings = LocalStrings.current
     val settings = uiState.settings
-    var uaDraft by remember(settings.userAgent) { mutableStateOf(settings.userAgent) }
-
-    val uaPresets = remember {
-        listOf(
-            "Happ" to "happ/4.12.0/android",
-            "Veyro" to "veyro-android/${BuildConfig.VERSION_NAME}",
-            "v2rayNG" to "v2rayNG/1.9.16",
-            "NekoBox" to "NekoBox/Android/1.3.4"
-        )
-    }
 
     SubpageScaffold(title = strings.routingSectionTitle, onBack = onBack) {
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -1408,9 +1421,13 @@ private fun XraySettingsPage(
                         fontWeight = FontWeight.SemiBold
                     )
                     Text(
-                        text = "${settings.dnsProvider.displayName} • ${settings.dnsProvider.primaryIp}",
+                        text = if (settings.customDns.isNotBlank()) {
+                            if (settings.language == AppLanguage.RU) "Свой DNS: ${settings.customDns}" else "Custom DNS: ${settings.customDns}"
+                        } else {
+                            "${settings.dnsProvider.displayName} • ${settings.dnsProvider.primaryIp}"
+                        },
                         style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        color = if (settings.customDns.isNotBlank()) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
                     )
                     Spacer(Modifier.height(14.dp))
                     val dnsSpin by rememberInfiniteTransition(label = "dnsM3ESpin").animateFloat(
@@ -1513,6 +1530,108 @@ private fun XraySettingsPage(
                                         maxLines = 1,
                                         color = if (selected) MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.78f) else MaterialTheme.colorScheme.onSurfaceVariant
                                     )
+                                }
+                            }
+                        }
+                    }
+
+                    Spacer(Modifier.height(12.dp))
+
+                    var customDnsDraft by remember(settings.customDns) { mutableStateOf(settings.customDns) }
+                    val isDnsDraftValid = remember(customDnsDraft) {
+                        val t = customDnsDraft.trim()
+                        t.isEmpty() || (
+                            t.length <= 256 &&
+                                !t.any { it.isISOControl() || it.isWhitespace() } &&
+                                (t.startsWith("https://", ignoreCase = true) ||
+                                    t.startsWith("tls://", ignoreCase = true) ||
+                                    t.contains('.'))
+                            )
+                    }
+                    Surface(
+                        shape = RoundedCornerShape(18.dp),
+                        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 14.dp, vertical = 10.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.Dns,
+                                contentDescription = null,
+                                tint = if (isDnsDraftValid) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error,
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Spacer(Modifier.width(10.dp))
+                            Box(modifier = Modifier.weight(1f)) {
+                                if (customDnsDraft.isEmpty()) {
+                                    Text(
+                                        text = if (settings.language == AppLanguage.RU) {
+                                            "Свой DNS (domain, https://... DoH, tls://... DoT)"
+                                        } else {
+                                            "Custom DNS (domain, https://... DoH, tls://... DoT)"
+                                        },
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
+                                BasicTextField(
+                                    value = customDnsDraft,
+                                    onValueChange = { customDnsDraft = it },
+                                    singleLine = true,
+                                    textStyle = MaterialTheme.typography.bodyMedium.copy(
+                                        color = MaterialTheme.colorScheme.onSurface,
+                                        fontWeight = FontWeight.Medium
+                                    ),
+                                    cursorBrush = androidx.compose.ui.graphics.SolidColor(MaterialTheme.colorScheme.primary),
+                                    modifier = Modifier.fillMaxWidth()
+                                )
+                            }
+                            if (customDnsDraft.isNotBlank() && customDnsDraft.trim() != settings.customDns) {
+                                Spacer(Modifier.width(6.dp))
+                                Surface(
+                                    onClick = {
+                                        if (isDnsDraftValid) onSetCustomDns(customDnsDraft.trim())
+                                    },
+                                    enabled = isDnsDraftValid,
+                                    shape = RoundedCornerShape(12.dp),
+                                    color = if (isDnsDraftValid) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainer,
+                                    modifier = Modifier.size(34.dp)
+                                ) {
+                                    Box(contentAlignment = Alignment.Center) {
+                                        Icon(
+                                            imageVector = Icons.Rounded.Check,
+                                            contentDescription = null,
+                                            tint = if (isDnsDraftValid) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
+                                            modifier = Modifier.size(18.dp)
+                                        )
+                                    }
+                                }
+                            }
+                            if (settings.customDns.isNotBlank() || customDnsDraft.isNotBlank()) {
+                                Spacer(Modifier.width(6.dp))
+                                Surface(
+                                    onClick = {
+                                        customDnsDraft = ""
+                                        onSetCustomDns("")
+                                    },
+                                    shape = RoundedCornerShape(12.dp),
+                                    color = MaterialTheme.colorScheme.surfaceContainer,
+                                    modifier = Modifier.size(34.dp)
+                                ) {
+                                    Box(contentAlignment = Alignment.Center) {
+                                        Icon(
+                                            imageVector = Icons.Rounded.Close,
+                                            contentDescription = null,
+                                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            modifier = Modifier.size(16.dp)
+                                        )
+                                    }
                                 }
                             }
                         }
@@ -1759,148 +1878,293 @@ private fun XraySettingsPage(
                 }
             }
 
-            // User-Agent / Spoofer for Xray JSON subscriptions (Material 3 Expressive)
-            Surface(
-                shape = RoundedCornerShape(24.dp),
-                color = MaterialTheme.colorScheme.surfaceContainerLow,
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Column(modifier = Modifier.padding(18.dp)) {
-                    Text(
-                        text = strings.userAgentTitle,
-                        style = MaterialTheme.typography.bodyLarge,
-                        fontWeight = FontWeight.SemiBold
-                    )
-                    Text(
-                        text = strings.userAgentSubtitle,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                    Spacer(Modifier.height(12.dp))
-                    FlowRow(
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
+            // Спуффер / Маскировка (M3E style matching photos 6 & 7)
+            var spoofExpanded by rememberSaveable { mutableStateOf(false) }
+            var editingSpoofField by remember { mutableStateOf<Triple<String, String, String>?>(null) }
+
+            Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                Surface(
+                    shape = RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp, bottomStart = 6.dp, bottomEnd = 6.dp),
+                    color = MaterialTheme.colorScheme.surfaceContainerLow,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 18.dp, vertical = 16.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
-                        uaPresets.forEach { (label, uaValue) ->
-                            val selected = settings.userAgent.equals(uaValue, ignoreCase = true)
-                            val pillBg by animateColorAsState(
-                                targetValue = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceContainerHigh,
-                                animationSpec = tween(200),
-                                label = "uaPillBg"
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = if (settings.language == AppLanguage.RU) "Спуффер" else "Spoofer",
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.Medium
                             )
-                            val pillScale by animateFloatAsState(
-                                targetValue = if (selected) 1.04f else 1f,
-                                animationSpec = spring(dampingRatio = 0.55f, stiffness = Spring.StiffnessMedium),
-                                label = "uaPillScale"
-                            )
-                            val dotScale by animateFloatAsState(
-                                targetValue = if (selected) 1f else 0f,
-                                animationSpec = spring(dampingRatio = 0.5f, stiffness = Spring.StiffnessMedium),
-                                label = "uaDotScale"
-                            )
-                            Surface(
-                                onClick = {
-                                    uaDraft = uaValue
-                                    onSetUserAgent(uaValue)
+                            Spacer(Modifier.height(2.dp))
+                            Text(
+                                text = when (settings.spooferMode) {
+                                    com.veyro.vpn.domain.model.SpooferMode.HAPP -> if (settings.language == AppLanguage.RU) "Маскировка под Happ" else "Spoofing as Happ"
+                                    com.veyro.vpn.domain.model.SpooferMode.INCY -> if (settings.language == AppLanguage.RU) "Маскировка под INCY" else "Spoofing as INCY"
+                                    com.veyro.vpn.domain.model.SpooferMode.DISABLED -> if (settings.language == AppLanguage.RU) "Отключено" else "Disabled"
                                 },
-                                shape = CircleShape,
-                                color = pillBg,
-                                modifier = Modifier.scale(pillScale)
-                            ) {
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    modifier = Modifier.padding(horizontal = 15.dp, vertical = 10.dp)
-                                ) {
-                                    if (dotScale > 0.05f) {
-                                        Box(
-                                            modifier = Modifier
-                                                .size(8.dp)
-                                                .scale(dotScale)
-                                                .clip(CircleShape)
-                                                .background(MaterialTheme.colorScheme.onPrimary)
-                                        )
-                                        Spacer(Modifier.width(7.dp))
-                                    }
-                                    Text(
-                                        text = label,
-                                        style = MaterialTheme.typography.labelLarge,
-                                        fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-                                        color = if (selected) {
-                                            MaterialTheme.colorScheme.onPrimary
-                                        } else {
-                                            MaterialTheme.colorScheme.onSurface
-                                        }
-                                    )
-                                }
-                            }
-                        }
-                    }
-                    Spacer(Modifier.height(14.dp))
-                    Surface(
-                        shape = CircleShape,
-                        color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 16.dp, vertical = 14.dp)
-                        ) {
-                            Icon(
-                                imageVector = Icons.Rounded.Tune,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.primary,
-                                modifier = Modifier.size(18.dp)
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
-                            Spacer(Modifier.width(10.dp))
-                            Box(modifier = Modifier.weight(1f)) {
-                                if (uaDraft.isEmpty()) {
-                                    Text(
-                                        text = strings.customUaLabel,
-                                        style = MaterialTheme.typography.bodyMedium,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
-                                }
-                                BasicTextField(
-                                    value = uaDraft,
-                                    onValueChange = {
-                                        uaDraft = it
-                                        onSetUserAgent(it)
-                                    },
-                                    singleLine = true,
-                                    textStyle = MaterialTheme.typography.bodyMedium.copy(
-                                        color = MaterialTheme.colorScheme.onSurface,
-                                        fontWeight = FontWeight.Medium
-                                    ),
-                                    cursorBrush = androidx.compose.ui.graphics.SolidColor(MaterialTheme.colorScheme.primary),
-                                    modifier = Modifier.fillMaxWidth()
-                                )
-                            }
-                            if (uaDraft.isNotEmpty()) {
-                                Spacer(Modifier.width(8.dp))
+                        }
+                        Spacer(Modifier.width(12.dp))
+                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            com.veyro.vpn.domain.model.SpooferMode.entries.forEach { mode ->
+                                val selected = settings.spooferMode == mode
                                 Surface(
-                                    onClick = {
-                                        val def = "happ/4.12.0/android"
-                                        uaDraft = def
-                                        onSetUserAgent(def)
-                                    },
-                                    shape = CircleShape,
-                                    color = MaterialTheme.colorScheme.surfaceContainer
+                                    onClick = { onSetSpooferMode(mode) },
+                                    shape = RoundedCornerShape(14.dp),
+                                    color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceContainerHigh,
+                                    modifier = Modifier.size(44.dp)
                                 ) {
-                                    Icon(
-                                        imageVector = Icons.Rounded.Close,
-                                        contentDescription = "Reset",
-                                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        modifier = Modifier
-                                            .padding(4.dp)
-                                            .size(14.dp)
-                                    )
+                                    Box(contentAlignment = Alignment.Center) {
+                                        when (mode) {
+                                            com.veyro.vpn.domain.model.SpooferMode.HAPP -> Text(
+                                                text = "H",
+                                                style = MaterialTheme.typography.titleMedium,
+                                                fontWeight = FontWeight.Black,
+                                                color = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant
+                                            )
+                                            com.veyro.vpn.domain.model.SpooferMode.INCY -> Text(
+                                                text = "INCY",
+                                                style = MaterialTheme.typography.labelSmall,
+                                                fontWeight = FontWeight.ExtraBold,
+                                                color = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant
+                                            )
+                                            com.veyro.vpn.domain.model.SpooferMode.DISABLED -> Icon(
+                                                imageVector = Icons.Rounded.Block,
+                                                contentDescription = null,
+                                                tint = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
+                                                modifier = Modifier.size(20.dp)
+                                            )
+                                        }
+                                    }
                                 }
                             }
                         }
                     }
                 }
+
+                Surface(
+                    onClick = { spoofExpanded = !spoofExpanded },
+                    shape = if (spoofExpanded) {
+                        RoundedCornerShape(6.dp)
+                    } else {
+                        RoundedCornerShape(topStart = 6.dp, topEnd = 6.dp, bottomStart = 22.dp, bottomEnd = 22.dp)
+                    },
+                    color = MaterialTheme.colorScheme.surfaceContainerLow,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 18.dp, vertical = 16.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = if (settings.language == AppLanguage.RU) "Изменить данные маскировки" else "Edit spoofing data",
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Medium
+                        )
+                        Surface(
+                            shape = RoundedCornerShape(14.dp),
+                            color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                            modifier = Modifier.size(40.dp)
+                        ) {
+                            Box(contentAlignment = Alignment.Center) {
+                                Icon(
+                                    imageVector = if (spoofExpanded) Icons.Rounded.KeyboardArrowUp else Icons.Rounded.KeyboardArrowDown,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                        }
+                    }
+                }
+
+                AnimatedVisibility(visible = spoofExpanded) {
+                    Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                        Surface(
+                            onClick = { onSetSendHwid(!settings.sendHwid) },
+                            shape = RoundedCornerShape(6.dp),
+                            color = MaterialTheme.colorScheme.surfaceContainerLow,
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 18.dp, vertical = 14.dp),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = if (settings.language == AppLanguage.RU) "Отправлять HWID" else "Send HWID",
+                                        style = MaterialTheme.typography.titleSmall,
+                                        fontWeight = FontWeight.Medium
+                                    )
+                                    Text(
+                                        text = if (settings.language == AppLanguage.RU) {
+                                            "Передавать идентификатор устройства при подмене клиента"
+                                        } else {
+                                            "Send device identifier when spoofing client"
+                                        },
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                                Spacer(Modifier.width(12.dp))
+                                Surface(
+                                    shape = RoundedCornerShape(14.dp),
+                                    color = if (settings.sendHwid) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceContainerHigh,
+                                    modifier = Modifier.size(42.dp)
+                                ) {
+                                    Box(contentAlignment = Alignment.Center) {
+                                        Icon(
+                                            imageVector = Icons.Rounded.Smartphone,
+                                            contentDescription = null,
+                                            tint = if (settings.sendHwid) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
+                                            modifier = Modifier.size(20.dp)
+                                        )
+                                    }
+                                }
+                            }
+                        }
+
+                        Surface(
+                            onClick = onRegenerateSpoofIdentity,
+                            shape = RoundedCornerShape(6.dp),
+                            color = MaterialTheme.colorScheme.surfaceContainerLow,
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 18.dp, vertical = 14.dp),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    text = if (settings.language == AppLanguage.RU) "Пересоздать личность" else "Regenerate identity",
+                                    style = MaterialTheme.typography.titleSmall,
+                                    fontWeight = FontWeight.Medium
+                                )
+                                Surface(
+                                    shape = RoundedCornerShape(14.dp),
+                                    color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                                    modifier = Modifier.size(42.dp)
+                                ) {
+                                    Box(contentAlignment = Alignment.Center) {
+                                        Icon(
+                                            imageVector = Icons.Rounded.Refresh,
+                                            contentDescription = null,
+                                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            modifier = Modifier.size(20.dp)
+                                        )
+                                    }
+                                }
+                            }
+                        }
+
+                        val spoofFields = listOf(
+                            Triple("appVersion", if (settings.language == AppLanguage.RU) "Версия приложения" else "App version", settings.spoofAppVersion),
+                            Triple("lang", if (settings.language == AppLanguage.RU) "Язык" else "Language", settings.spoofLang),
+                            Triple("os", if (settings.language == AppLanguage.RU) "ОС" else "OS", settings.spoofOs),
+                            Triple("osVersion", if (settings.language == AppLanguage.RU) "Версия ОС" else "OS version", settings.spoofOsVersion),
+                            Triple("deviceModel", if (settings.language == AppLanguage.RU) "Модель устройства" else "Device model", settings.spoofDeviceModel),
+                            Triple("userId", if (settings.language == AppLanguage.RU) "ID пользователя" else "User ID", settings.spoofUserId),
+                            Triple("hwid", "HWID", settings.hwid.ifBlank { "auto" })
+                        )
+                        spoofFields.forEachIndexed { idx, (key, label, value) ->
+                            val rowShape = if (idx == spoofFields.lastIndex) {
+                                RoundedCornerShape(topStart = 6.dp, topEnd = 6.dp, bottomStart = 22.dp, bottomEnd = 22.dp)
+                            } else {
+                                RoundedCornerShape(6.dp)
+                            }
+                            Surface(
+                                onClick = { editingSpoofField = Triple(key, label, value) },
+                                shape = rowShape,
+                                color = MaterialTheme.colorScheme.surfaceContainerLow,
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(horizontal = 18.dp, vertical = 13.dp),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(
+                                            text = value,
+                                            style = MaterialTheme.typography.bodyLarge,
+                                            fontWeight = FontWeight.Medium,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                        Text(
+                                            text = label,
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                    }
+                                    Spacer(Modifier.width(12.dp))
+                                    Surface(
+                                        shape = RoundedCornerShape(14.dp),
+                                        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                                        modifier = Modifier.size(width = 36.dp, height = 42.dp)
+                                    ) {
+                                        Box(contentAlignment = Alignment.Center) {
+                                            Icon(
+                                                imageVector = Icons.Rounded.Edit,
+                                                contentDescription = null,
+                                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                modifier = Modifier.size(16.dp)
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            editingSpoofField?.let { (key, label, currentValue) ->
+                var draft by remember(key) { mutableStateOf(currentValue) }
+                AlertDialog(
+                    onDismissRequest = { editingSpoofField = null },
+                    title = { Text(label) },
+                    text = {
+                        OutlinedTextField(
+                            value = draft,
+                            onValueChange = { draft = it },
+                            singleLine = true,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                    },
+                    confirmButton = {
+                        TextButton(
+                            onClick = {
+                                onUpdateSpoofField(key, draft)
+                                editingSpoofField = null
+                            }
+                        ) {
+                            Text(if (settings.language == AppLanguage.RU) "Сохранить" else "Save")
+                        }
+                    },
+                    dismissButton = {
+                        TextButton(onClick = { editingSpoofField = null }) {
+                            Text(strings.cancel)
+                        }
+                    }
+                )
             }
         }
     }

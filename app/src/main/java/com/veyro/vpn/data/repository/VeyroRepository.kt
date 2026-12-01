@@ -607,6 +607,19 @@ class VeyroRepository(
     }
     suspend fun setTunEnabled(enabled: Boolean) = prefs.setTunEnabled(enabled)
     suspend fun setDnsProvider(provider: com.veyro.vpn.domain.model.DnsProvider) = prefs.setDnsProvider(provider)
+    suspend fun setCustomDns(dns: String) = prefs.setCustomDns(dns)
+    suspend fun togglePinnedServer(serverId: String) = prefs.togglePinnedServer(serverId)
+    suspend fun deleteServer(serverId: String) = withContext(Dispatchers.IO) {
+        dao.deleteServerById(serverId)
+        val remaining = dao.getAllServers()
+        if (prefs.selectedServerId.first() == serverId) {
+            prefs.setSelectedServerId(remaining.firstOrNull()?.id)
+        }
+    }
+    suspend fun setSpooferMode(mode: com.veyro.vpn.domain.model.SpooferMode) = prefs.setSpooferMode(mode)
+    suspend fun setSendHwid(enabled: Boolean) = prefs.setSendHwid(enabled)
+    suspend fun updateSpoofField(field: String, value: String) = prefs.updateSpoofField(field, value)
+    suspend fun regenerateSpoofIdentity() = prefs.regenerateSpoofIdentity()
     suspend fun setBypassRuTraffic(enabled: Boolean) = prefs.setBypassRuTraffic(enabled)
     suspend fun setBlockAds(enabled: Boolean) = prefs.setBlockAds(enabled)
     suspend fun setAutoConnectOnBoot(enabled: Boolean) = prefs.setAutoConnectOnBoot(enabled)
@@ -679,14 +692,30 @@ class VeyroRepository(
         timeoutSec: Int = 15
     ): String {
         val currentSettings = getSettings()
+        fun sanitizeHeader(value: String): String =
+            value.replace("\r", "").replace("\n", "").filter { !it.isISOControl() }.trim().take(64)
+        val appVer = sanitizeHeader(currentSettings.spoofAppVersion).ifBlank { BuildConfig.VERSION_NAME }
+        val osName = sanitizeHeader(currentSettings.spoofOs).ifBlank { "Android" }
+        val osVer = sanitizeHeader(currentSettings.spoofOsVersion).ifBlank { Build.VERSION.RELEASE ?: "15" }
+        val model = sanitizeHeader(currentSettings.spoofDeviceModel).ifBlank { "${Build.MANUFACTURER} ${Build.MODEL}".trim() }
+        val effectiveUa = when (currentSettings.spooferMode) {
+            com.veyro.vpn.domain.model.SpooferMode.HAPP -> "happ/$appVer/${osName.lowercase()}"
+            com.veyro.vpn.domain.model.SpooferMode.INCY -> "INCY/$appVer/${osName.lowercase()}"
+            com.veyro.vpn.domain.model.SpooferMode.DISABLED -> "Veyro/${BuildConfig.VERSION_NAME}/android"
+        }
+        val effectiveHwid = if (currentSettings.spooferMode != com.veyro.vpn.domain.model.SpooferMode.DISABLED && currentSettings.sendHwid) {
+            sanitizeHeader(currentSettings.hwid)
+        } else {
+            ""
+        }
         return VeyroCore.fetchAndParseSubscriptionWithHeaders(
             url = url,
-            userAgent = currentSettings.userAgent,
-            hwid = currentSettings.hwid,
-            deviceOs = "Android",
-            verOs = Build.VERSION.RELEASE ?: "15",
-            deviceModel = "${Build.MANUFACTURER} ${Build.MODEL}".trim(),
-            appVersion = BuildConfig.VERSION_NAME,
+            userAgent = effectiveUa,
+            hwid = effectiveHwid,
+            deviceOs = osName,
+            verOs = osVer,
+            deviceModel = model,
+            appVersion = appVer,
             timeoutSecs = timeoutSec.coerceIn(5, 20)
         )
     }

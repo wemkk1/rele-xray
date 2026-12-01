@@ -333,7 +333,9 @@ class MainActivity : ComponentActivity() {
                                         onTogglePinSubscription = viewModel::toggleSubscriptionPinned,
                                         onUpdateSubscriptionSettings = viewModel::updateSubscriptionSettings,
                                         onDeleteSubscription = viewModel::deleteSubscription,
-                                        onPingServer = viewModel::pingServer
+                                        onPingServer = viewModel::pingServer,
+                                        onTogglePinServer = viewModel::togglePinnedServer,
+                                        onDeleteServer = viewModel::deleteServer
                                     )
 
                                     2 -> StatsScreen(
@@ -349,6 +351,11 @@ class MainActivity : ComponentActivity() {
                                         onSetPingTestUrl = viewModel::setPingTestUrl,
                                         onSetTunEnabled = viewModel::setTunEnabled,
                                         onSetDnsProvider = viewModel::setDnsProvider,
+                                        onSetCustomDns = viewModel::setCustomDns,
+                                        onSetSpooferMode = viewModel::setSpooferMode,
+                                        onSetSendHwid = viewModel::setSendHwid,
+                                        onUpdateSpoofField = viewModel::updateSpoofField,
+                                        onRegenerateSpoofIdentity = viewModel::regenerateSpoofIdentity,
                                         onSetBypassRuTraffic = viewModel::setBypassRuTraffic,
                                         onSetBlockAds = viewModel::setBlockAds,
                                         onSetAutoConnectOnBoot = viewModel::setAutoConnectOnBoot,

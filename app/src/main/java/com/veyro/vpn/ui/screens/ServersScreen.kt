@@ -20,9 +20,11 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -50,6 +52,7 @@ import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Code
 import androidx.compose.material.icons.rounded.ContentCopy
+import androidx.compose.material.icons.rounded.NetworkCheck
 import androidx.compose.material.icons.rounded.ContentPaste
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.Info
@@ -148,6 +151,8 @@ fun ServersScreen(
     ) -> Unit,
     onDeleteSubscription: (String) -> Unit,
     onPingServer: (ServerConfig) -> Unit,
+    onTogglePinServer: (String) -> Unit = {},
+    onDeleteServer: (String) -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val strings = LocalStrings.current
@@ -175,9 +180,10 @@ fun ServersScreen(
     val activeSub = uiState.subscriptions.firstOrNull { it.id == activeSubId }
         ?: uiState.subscriptions.firstOrNull()
 
-    val displayedServers = remember(uiState.servers, activeSub?.id, sortMode) {
+    val displayedServers = remember(uiState.servers, activeSub?.id, sortMode, uiState.settings.pinnedServerIds) {
         val raw = if (activeSub == null) emptyList() else uiState.servers.filter { it.subscriptionId == activeSub.id }
-        when (sortMode) {
+        val pinned = uiState.settings.pinnedServerIds
+        val sorted = when (sortMode) {
             ServerSortMode.CONFIG -> raw.sortedBy { it.sortOrder }
             ServerSortMode.PING -> raw.sortedWith(
                 compareBy<ServerConfig> {
@@ -191,6 +197,7 @@ fun ServersScreen(
             )
             ServerSortMode.NAME -> raw.sortedBy { extractLeadingTwemoji(it.name).second.lowercase() }
         }
+        sorted.sortedByDescending { it.id in pinned }
     }
 
     val previewServer = remember(uiState.selectedServer, displayedServers) {
@@ -244,12 +251,17 @@ fun ServersScreen(
                 }
             }
 
-            // Top Header: Ваши подписки (when collapsed & activeSub != null, shows compact refresh + sub info with smooth animation)
+            // Top Header: Ваши подписки (grouped M3E style matching photos 4 & 5)
             item(key = "subs_header") {
                 val activeRefreshing = activeSub != null && activeSub.id in uiState.refreshingSubscriptionIds
+                val headerShape = if (subsSectionExpanded) {
+                    RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp, bottomStart = 6.dp, bottomEnd = 6.dp)
+                } else {
+                    RoundedCornerShape(22.dp)
+                }
                 Surface(
                     onClick = { subsSectionExpanded = !subsSectionExpanded },
-                    shape = RoundedCornerShape(26.dp),
+                    shape = headerShape,
                     color = MaterialTheme.colorScheme.surfaceContainerLow,
                     modifier = Modifier
                         .fillMaxWidth()
@@ -268,11 +280,11 @@ fun ServersScreen(
                                 contentAlignment = Alignment.Center,
                                 modifier = Modifier
                                     .size(40.dp)
-                                    .clip(CircleShape)
+                                    .clip(RoundedCornerShape(12.dp))
                                     .background(MaterialTheme.colorScheme.surfaceContainerHigh)
                             ) {
                                 Icon(
-                                    imageVector = Icons.Rounded.Inventory2,
+                                    imageVector = if (!subsSectionExpanded && activeSub != null) Icons.Rounded.Storage else Icons.Rounded.Inventory2,
                                     contentDescription = null,
                                     tint = MaterialTheme.colorScheme.onSurfaceVariant,
                                     modifier = Modifier.size(20.dp)
@@ -280,21 +292,40 @@ fun ServersScreen(
                             }
                             Spacer(Modifier.width(14.dp))
                             Column(modifier = Modifier.weight(1f)) {
-                                Text(
-                                    text = if (!subsSectionExpanded && activeSub != null) activeSub.name else strings.yourSubscriptionsTitle,
-                                    style = MaterialTheme.typography.titleMedium,
-                                    fontWeight = FontWeight.Medium,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Text(
+                                        text = if (!subsSectionExpanded && activeSub != null) activeSub.name else strings.yourSubscriptionsTitle,
+                                        style = MaterialTheme.typography.titleMedium,
+                                        fontWeight = FontWeight.Medium,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                        modifier = Modifier.weight(1f)
+                                    )
+                                    if (!subsSectionExpanded && activeSub != null) {
+                                        val timeFmt = remember { SimpleDateFormat("HH:mm", Locale.getDefault()) }
+                                        Text(
+                                            text = String.format(
+                                                Locale.getDefault(),
+                                                strings.updatedAtFmt,
+                                                timeFmt.format(Date(activeSub.lastUpdated))
+                                            ),
+                                            style = MaterialTheme.typography.labelMedium,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            maxLines = 1
+                                        )
+                                    }
+                                }
                                 if (!subsSectionExpanded && activeSub != null) {
-                                    val timeFmt = remember { SimpleDateFormat("HH:mm", Locale.getDefault()) }
                                     val count = uiState.servers.count { it.subscriptionId == activeSub.id }
                                     val summary = if (activeSub.usedTrafficBytes != null || activeSub.totalTrafficBytes != null) {
                                         val used = formatTrafficPrecise(activeSub.usedTrafficBytes ?: 0L)
                                         val tot = activeSub.totalTrafficBytes?.takeIf { it > 0L }?.let { formatTrafficPrecise(it) }
                                             ?: strings.unlimitedLabel
-                                        "$used / $tot · ${String.format(Locale.getDefault(), strings.updatedAtFmt, timeFmt.format(Date(activeSub.lastUpdated)))}"
+                                        "$used / $tot"
                                     } else {
                                         "$count ${strings.serversCountShort}"
                                     }
@@ -307,24 +338,27 @@ fun ServersScreen(
                                     )
                                 }
                             }
-                            Icon(
-                                imageVector = Icons.Rounded.KeyboardArrowDown,
-                                contentDescription = null,
-                                modifier = Modifier
-                                    .size(22.dp)
-                                    .rotate(chevronRotation)
-                            )
+                            if (subsSectionExpanded) {
+                                Icon(
+                                    imageVector = Icons.Rounded.KeyboardArrowDown,
+                                    contentDescription = null,
+                                    modifier = Modifier
+                                        .size(22.dp)
+                                        .rotate(chevronRotation)
+                                )
+                            }
                         }
 
                         AnimatedVisibility(
                             visible = !subsSectionExpanded && activeSub != null && !activeSub.isLocal,
-                            enter = expandVertically(spring(stiffness = Spring.StiffnessMediumLow)) + fadeIn(tween(180)),
-                            exit = shrinkVertically(spring(stiffness = Spring.StiffnessMediumLow)) + fadeOut(tween(140))
+                            enter = expandVertically(spring(stiffness = Spring.StiffnessMediumLow)) + fadeIn(tween(120)),
+                            exit = shrinkVertically(spring(stiffness = Spring.StiffnessMediumLow)) + fadeOut(tween(100))
                         ) {
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .padding(top = 10.dp),
+                                horizontalArrangement = Arrangement.SpaceBetween,
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 if (activeSub != null) {
@@ -335,6 +369,13 @@ fun ServersScreen(
                                         contentColor = MaterialTheme.colorScheme.onSurface
                                     )
                                 }
+                                Icon(
+                                    imageVector = Icons.Rounded.KeyboardArrowDown,
+                                    contentDescription = null,
+                                    modifier = Modifier
+                                        .size(22.dp)
+                                        .rotate(chevronRotation)
+                                )
                             }
                         }
                     }
@@ -350,22 +391,23 @@ fun ServersScreen(
                             dampingRatio = Spring.DampingRatioNoBouncy,
                             stiffness = Spring.StiffnessMediumLow
                         )
-                    ) + fadeIn(tween(200)),
+                    ) + fadeIn(tween(120)),
                     exit = shrinkVertically(
                         animationSpec = spring(
                             dampingRatio = Spring.DampingRatioNoBouncy,
                             stiffness = Spring.StiffnessMediumLow
                         )
-                    ) + fadeOut(tween(150))
+                    ) + fadeOut(tween(100))
                 ) {
                     Column(
-                        verticalArrangement = Arrangement.spacedBy(6.dp),
-                        modifier = Modifier.padding(top = 4.dp)
+                        verticalArrangement = Arrangement.spacedBy(3.dp),
+                        modifier = Modifier.padding(top = 3.dp)
                     ) {
                         uiState.subscriptions.forEach { sub ->
                             val count = uiState.servers.count { it.subscriptionId == sub.id }
                             SubscriptionStackCard(
                                 subscription = sub,
+                                shape = RoundedCornerShape(6.dp),
                                 serverCount = count,
                                 isActive = sub.id == activeSub?.id,
                                 isTunnelActive = uiState.vpnStatus != VpnStatus.DISCONNECTED,
@@ -377,6 +419,11 @@ fun ServersScreen(
                                 onToggleSettings = {
                                     val prev = subSettingsOpenMap.getOrDefault(sub.id, false)
                                     subSettingsOpenMap[sub.id] = !prev
+                                },
+                                onCopyUrl = {
+                                    if (sub.url.isNotBlank()) {
+                                        clipboardManager.setText(AnnotatedString(sub.url))
+                                    }
                                 },
                                 onSaveSettings = { bg, openUpd, openPing, openConn, timeout ->
                                     subSettingsOpenMap[sub.id] = false
@@ -390,9 +437,9 @@ fun ServersScreen(
                         AnimatedContent(
                             targetState = showAddControls,
                             transitionSpec = {
-                                (expandVertically(spring(stiffness = Spring.StiffnessMediumLow)) + fadeIn(tween(200)))
+                                (expandVertically(spring(stiffness = Spring.StiffnessMediumLow)) + fadeIn(tween(120)))
                                     .togetherWith(
-                                        shrinkVertically(spring(stiffness = Spring.StiffnessMediumLow)) + fadeOut(tween(150))
+                                        shrinkVertically(spring(stiffness = Spring.StiffnessMediumLow)) + fadeOut(tween(100))
                                     )
                             },
                             label = "addControlsAnim"
@@ -400,7 +447,7 @@ fun ServersScreen(
                             if (!expanded) {
                                 Surface(
                                     onClick = { showAddControls = true },
-                                    shape = RoundedCornerShape(24.dp),
+                                    shape = RoundedCornerShape(topStart = 6.dp, topEnd = 6.dp, bottomStart = 22.dp, bottomEnd = 22.dp),
                                     color = MaterialTheme.colorScheme.surfaceContainerLow,
                                     modifier = Modifier.fillMaxWidth()
                                 ) {
@@ -414,7 +461,7 @@ fun ServersScreen(
                                             contentAlignment = Alignment.Center,
                                             modifier = Modifier
                                                 .size(40.dp)
-                                                .clip(CircleShape)
+                                                .clip(RoundedCornerShape(12.dp))
                                                 .background(MaterialTheme.colorScheme.surfaceContainerHigh)
                                         ) {
                                             Icon(
@@ -929,6 +976,7 @@ fun ServersScreen(
                             server = server,
                             shape = shape,
                             isSelected = server.id == uiState.selectedServer?.id,
+                            isPinned = server.id in uiState.settings.pinnedServerIds,
                             isPinging = server.id in uiState.pingingServerIds,
                             isTunnelActive = uiState.vpnStatus != VpnStatus.DISCONNECTED,
                             onSelect = {
@@ -936,6 +984,8 @@ fun ServersScreen(
                                 onPingServer(server)
                             },
                             onPing = { onPingServer(server) },
+                            onTogglePin = { onTogglePinServer(server.id) },
+                            onDelete = { onDeleteServer(server.id) },
                             modifier = Modifier.animateItem()
                         )
                     }
@@ -945,9 +995,11 @@ fun ServersScreen(
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun SubscriptionStackCard(
     subscription: Subscription,
+    shape: RoundedCornerShape = RoundedCornerShape(6.dp),
     serverCount: Int,
     isActive: Boolean,
     isTunnelActive: Boolean,
@@ -957,6 +1009,7 @@ private fun SubscriptionStackCard(
     onRefresh: () -> Unit,
     onTogglePin: () -> Unit,
     onToggleSettings: () -> Unit,
+    onCopyUrl: () -> Unit = {},
     onSaveSettings: (
         backgroundUpdateEnabled: Boolean,
         autoUpdateOnOpen: Boolean,
@@ -1046,11 +1099,15 @@ private fun SubscriptionStackCard(
     }
 
     Surface(
-        onClick = onSelect,
-        shape = RoundedCornerShape(22.dp),
+        shape = shape,
         color = cardBg,
         modifier = Modifier
             .fillMaxWidth()
+            .clip(shape)
+            .combinedClickable(
+                onClick = onSelect,
+                onLongClick = { menuExpanded = true }
+            )
             .animateContentSize(spring(stiffness = Spring.StiffnessMediumLow))
     ) {
         Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 13.dp)) {
@@ -1060,22 +1117,17 @@ private fun SubscriptionStackCard(
             ) {
                 Box(
                     contentAlignment = Alignment.Center,
-                    modifier = Modifier.size(46.dp)
+                    modifier = Modifier
+                        .size(44.dp)
+                        .clip(RoundedCornerShape(14.dp))
+                        .background(
+                            if (isActive) {
+                                MaterialTheme.colorScheme.primary
+                            } else {
+                                MaterialTheme.colorScheme.surfaceContainerHigh
+                            }
+                        )
                 ) {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .scale(iconScale)
-                            .graphicsLayer { rotationZ = iconRotation + iconContinuousSpin }
-                            .clip(iconShape)
-                            .background(
-                                if (isActive) {
-                                    MaterialTheme.colorScheme.primary
-                                } else {
-                                    MaterialTheme.colorScheme.surfaceContainerHigh
-                                }
-                            )
-                    )
                     if (isRefreshing) {
                         CircularProgressIndicator(
                             modifier = Modifier.size(20.dp),
@@ -1184,83 +1236,65 @@ private fun SubscriptionStackCard(
                     }
                 }
 
-                if (!subscription.isLocal) {
-                    Spacer(Modifier.width(4.dp))
-                    AnimatedRefreshIconButton(
-                        isRefreshing = isRefreshing,
-                        onClick = onRefresh,
-                        containerColor = if (isActive) {
-                            MaterialTheme.colorScheme.primary.copy(alpha = 0.14f)
-                        } else {
-                            MaterialTheme.colorScheme.surfaceContainerHigh
-                        },
-                        contentColor = titleColor,
-                        size = 34.dp
-                    )
-                }
-
-                Box {
-                    IconButton(
-                        onClick = { menuExpanded = true },
-                        modifier = Modifier.size(34.dp)
-                    ) {
-                        Icon(
-                            imageVector = Icons.Rounded.MoreVert,
-                            contentDescription = null,
-                            tint = titleColor,
-                            modifier = Modifier.size(20.dp)
+                DropdownMenu(
+                    expanded = menuExpanded,
+                    onDismissRequest = { menuExpanded = false }
+                ) {
+                    if (!subscription.isLocal) {
+                        DropdownMenuItem(
+                            text = { Text(strings.refreshBtn) },
+                            leadingIcon = { Icon(Icons.Rounded.Refresh, contentDescription = null) },
+                            onClick = {
+                                menuExpanded = false
+                                onRefresh()
+                            }
                         )
                     }
-                    DropdownMenu(
-                        expanded = menuExpanded,
-                        onDismissRequest = { menuExpanded = false }
-                    ) {
-                        if (!subscription.isLocal) {
-                            DropdownMenuItem(
-                                text = { Text(strings.refreshBtn) },
-                                leadingIcon = { Icon(Icons.Rounded.Refresh, contentDescription = null) },
-                                onClick = {
-                                    menuExpanded = false
-                                    onRefresh()
-                                }
+                    DropdownMenuItem(
+                        text = {
+                            Text(
+                                if (subscription.isPinned) strings.unpinAction else strings.pinAction
                             )
+                        },
+                        leadingIcon = { Icon(Icons.Rounded.PushPin, contentDescription = null) },
+                        onClick = {
+                            menuExpanded = false
+                            onTogglePin()
                         }
+                    )
+                    DropdownMenuItem(
+                        text = { Text(strings.subSettingsAction) },
+                        leadingIcon = { Icon(Icons.Rounded.Tune, contentDescription = null) },
+                        onClick = {
+                            menuExpanded = false
+                            onToggleSettings()
+                        }
+                    )
+                    if (subscription.url.isNotBlank()) {
                         DropdownMenuItem(
-                            text = {
-                                Text(
-                                    if (subscription.isPinned) strings.unpinAction else strings.pinAction
-                                )
-                            },
-                            leadingIcon = { Icon(Icons.Rounded.PushPin, contentDescription = null) },
+                            text = { Text("Скопировать URL") },
+                            leadingIcon = { Icon(Icons.Rounded.ContentCopy, contentDescription = null) },
                             onClick = {
                                 menuExpanded = false
-                                onTogglePin()
-                            }
-                        )
-                        DropdownMenuItem(
-                            text = { Text(strings.subSettingsAction) },
-                            leadingIcon = { Icon(Icons.Rounded.Tune, contentDescription = null) },
-                            onClick = {
-                                menuExpanded = false
-                                onToggleSettings()
-                            }
-                        )
-                        HorizontalDivider()
-                        DropdownMenuItem(
-                            text = { Text(strings.deleteAction, color = MaterialTheme.colorScheme.error) },
-                            leadingIcon = {
-                                Icon(
-                                    Icons.Rounded.DeleteOutline,
-                                    contentDescription = null,
-                                    tint = MaterialTheme.colorScheme.error
-                                )
-                            },
-                            onClick = {
-                                menuExpanded = false
-                                onDelete()
+                                onCopyUrl()
                             }
                         )
                     }
+                    HorizontalDivider()
+                    DropdownMenuItem(
+                        text = { Text(strings.deleteAction, color = MaterialTheme.colorScheme.error) },
+                        leadingIcon = {
+                            Icon(
+                                Icons.Rounded.DeleteOutline,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.error
+                            )
+                        },
+                        onClick = {
+                            menuExpanded = false
+                            onDelete()
+                        }
+                    )
                 }
             }
 
@@ -1424,18 +1458,23 @@ private fun SubSettingSwitchRow(
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun ExpressiveServerItem(
     server: ServerConfig,
     shape: RoundedCornerShape,
     isSelected: Boolean,
+    isPinned: Boolean = false,
     isPinging: Boolean,
     isTunnelActive: Boolean,
     onSelect: () -> Unit,
     onPing: () -> Unit,
+    onTogglePin: () -> Unit = {},
+    onDelete: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val strings = LocalStrings.current
+    var serverMenuExpanded by remember { mutableStateOf(false) }
     val (flagCode, cleanName) = remember(server.name) { extractLeadingTwemoji(server.name) }
 
     val cardColor by animateColorAsState(
@@ -1484,127 +1523,176 @@ private fun ExpressiveServerItem(
     }
     val badgeBg = MaterialTheme.colorScheme.surfaceContainerHigh
 
-    val pingTextColor = when {
-        server.pingMs == null -> MaterialTheme.colorScheme.onSurfaceVariant
-        server.pingMs < 150L -> if (isSelected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.primary
-        server.pingMs <= 350L -> Color(0xFFF59E0B)
-        else -> MaterialTheme.colorScheme.error
+    val pingTextColor = if (server.pingMs != null && server.pingMs >= 0L) {
+        if (isSelected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.primary
+    } else {
+        if (isSelected) MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.72f) else MaterialTheme.colorScheme.onSurfaceVariant
     }
 
-    Surface(
-        onClick = onSelect,
-        shape = shape,
-        color = cardColor,
-        modifier = modifier.fillMaxWidth()
-    ) {
-        Row(
+    Box(modifier = modifier.fillMaxWidth()) {
+        Surface(
+            shape = shape,
+            color = cardColor,
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 14.dp),
-            verticalAlignment = Alignment.CenterVertically
+                .clip(shape)
+                .combinedClickable(
+                    onClick = onSelect,
+                    onLongClick = { serverMenuExpanded = true }
+                )
         ) {
-            Box(
-                contentAlignment = Alignment.Center,
-                modifier = Modifier.size(44.dp)
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 14.dp),
+                verticalAlignment = Alignment.CenterVertically
             ) {
                 Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .scale(badgeScale)
-                        .graphicsLayer { rotationZ = badgeRotation + badgeContinuousSpin }
-                        .clip(badgeShape)
-                        .background(badgeBg)
-                )
-                TwemojiIcon(
-                    code = flagCode,
-                    size = 24.dp,
-                    fallback = {
-                        Icon(
-                            imageVector = Icons.Rounded.Public,
-                            contentDescription = null,
-                            tint = if (isSelected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.size(21.dp)
-                        )
-                    }
-                )
-            }
-
-            Spacer(Modifier.width(14.dp))
-
-            Column(modifier = Modifier.weight(1f)) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    contentAlignment = Alignment.Center,
+                    modifier = Modifier.size(44.dp)
                 ) {
-                    TwemojiText(
-                        text = cleanName,
-                        style = MaterialTheme.typography.titleMedium,
-                        fontSize = 16.sp,
-                        fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
-                        color = if (isSelected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.weight(1f, fill = false)
-                    )
-
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
+                    Box(
                         modifier = Modifier
-                            .clip(CircleShape)
-                            .clickable(onClick = onPing)
-                            .padding(horizontal = 4.dp, vertical = 2.dp)
-                    ) {
-                        if (isPinging) {
-                            CircularProgressIndicator(
-                                modifier = Modifier.size(13.dp),
-                                strokeWidth = 2.dp
-                            )
-                        } else if (server.pingMs == -2L) {
-                            Text(
-                                text = "· ${strings.pingLabel}",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        } else if (server.pingMs != null && server.pingMs >= 0L) {
-                            Text(
-                                text = "· ${server.pingMs} ${strings.pingMsSuffix}",
-                                style = MaterialTheme.typography.bodyMedium,
-                                fontSize = 14.sp,
-                                fontWeight = FontWeight.Medium,
-                                color = pingTextColor
-                            )
-                        } else {
-                            Text(
-                                text = "· ${strings.pingLabel}",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            .fillMaxSize()
+                            .scale(badgeScale)
+                            .graphicsLayer { rotationZ = badgeRotation + badgeContinuousSpin }
+                            .clip(badgeShape)
+                            .background(badgeBg)
+                    )
+                    TwemojiIcon(
+                        code = flagCode,
+                        size = 24.dp,
+                        fallback = {
+                            Icon(
+                                imageVector = Icons.Rounded.Public,
+                                contentDescription = null,
+                                tint = if (isSelected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(21.dp)
                             )
                         }
-                    }
+                    )
                 }
 
-                Spacer(Modifier.height(2.dp))
+                Spacer(Modifier.width(14.dp))
 
-                Text(
-                    text = if (server.isBalancer) {
-                        server.displayDescription
-                    } else {
-                        "${server.protocol.lowercase()} • ${server.address}:${server.port}"
-                    },
-                    style = MaterialTheme.typography.bodyMedium,
-                    fontSize = 13.sp,
-                    color = if (isSelected) {
-                        MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.8f)
-                    } else {
-                        MaterialTheme.colorScheme.onSurfaceVariant
-                    },
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
+                Column(modifier = Modifier.weight(1f)) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        if (isPinned) {
+                            Icon(
+                                imageVector = Icons.Rounded.PushPin,
+                                contentDescription = null,
+                                tint = if (isSelected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(14.dp)
+                            )
+                        }
+                        TwemojiText(
+                            text = cleanName,
+                            style = MaterialTheme.typography.titleMedium,
+                            fontSize = 16.sp,
+                            fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
+                            color = if (isSelected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f, fill = false)
+                        )
+
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(10.dp))
+                                .clickable(onClick = onPing)
+                                .padding(horizontal = 4.dp, vertical = 2.dp)
+                        ) {
+                            val noPingLabel = if (uiStateLanguageRu(strings)) "нет пинга" else "no ping"
+                            if (isPinging) {
+                                CircularProgressIndicator(
+                                    modifier = Modifier.size(13.dp),
+                                    strokeWidth = 2.dp
+                                )
+                            } else if (server.pingMs != null && server.pingMs >= 0L) {
+                                Text(
+                                    text = "· ${server.pingMs} ${strings.pingMsSuffix}",
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    fontSize = 14.sp,
+                                    fontWeight = FontWeight.Medium,
+                                    color = pingTextColor
+                                )
+                            } else {
+                                Text(
+                                    text = "· $noPingLabel",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = pingTextColor
+                                )
+                            }
+                        }
+                    }
+
+                    Spacer(Modifier.height(2.dp))
+
+                    Text(
+                        text = if (server.isBalancer) {
+                            server.displayDescription
+                        } else {
+                            "${server.protocol.lowercase()} • ${server.address}:${server.port}"
+                        },
+                        style = MaterialTheme.typography.bodyMedium,
+                        fontSize = 13.sp,
+                        color = if (isSelected) {
+                            MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.8f)
+                        } else {
+                            MaterialTheme.colorScheme.onSurfaceVariant
+                        },
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
             }
+        }
+
+        DropdownMenu(
+            expanded = serverMenuExpanded,
+            onDismissRequest = { serverMenuExpanded = false }
+        ) {
+            DropdownMenuItem(
+                text = { Text(strings.pingLabel) },
+                leadingIcon = { Icon(Icons.Rounded.NetworkCheck, contentDescription = null) },
+                onClick = {
+                    serverMenuExpanded = false
+                    onPing()
+                }
+            )
+            DropdownMenuItem(
+                text = { Text(if (isPinned) strings.unpinAction else strings.pinAction) },
+                leadingIcon = { Icon(Icons.Rounded.PushPin, contentDescription = null) },
+                onClick = {
+                    serverMenuExpanded = false
+                    onTogglePin()
+                }
+            )
+            HorizontalDivider()
+            DropdownMenuItem(
+                text = { Text(strings.deleteAction, color = MaterialTheme.colorScheme.error) },
+                leadingIcon = {
+                    Icon(
+                        Icons.Rounded.DeleteOutline,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.error
+                    )
+                },
+                onClick = {
+                    serverMenuExpanded = false
+                    onDelete()
+                }
+            )
         }
     }
 }
+
+private fun uiStateLanguageRu(strings: com.veyro.vpn.ui.i18n.VeyroStrings): Boolean =
+    strings.pingLabel.equals("Пинг", ignoreCase = true) || strings.navHome == "Главная"
 
 private fun formatTrafficPrecise(bytes: Long): String {
     val gib = bytes / (1024.0 * 1024.0 * 1024.0)
