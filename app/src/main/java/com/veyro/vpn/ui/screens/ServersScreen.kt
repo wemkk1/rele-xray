@@ -1035,7 +1035,7 @@ private fun SubscriptionStackCard(
             initialValue = 0f,
             targetValue = 360f,
             animationSpec = infiniteRepeatable(
-                animation = tween(durationMillis = 18000, easing = LinearEasing),
+                animation = tween(durationMillis = 24000, easing = LinearEasing),
                 repeatMode = RepeatMode.Restart
             ),
             label = "subSpinAngle"
@@ -1473,7 +1473,7 @@ private fun ExpressiveServerItem(
             initialValue = 0f,
             targetValue = 360f,
             animationSpec = infiniteRepeatable(
-                animation = tween(durationMillis = 18000, easing = LinearEasing),
+                animation = tween(durationMillis = 24000, easing = LinearEasing),
                 repeatMode = RepeatMode.Restart
             ),
             label = "serverSpinAngle"
@@ -1682,29 +1682,27 @@ private fun ExpressiveWavyProgressIndicator(
             .padding(horizontal = 4.dp)
     ) {
         val midY = size.height / 2f
-        val splitX = size.width * 0.40f
-        val strokePx = 4.dp.toPx()
+        val strokePx = 3.5.dp.toPx()
 
-        // Smooth left track segment
+        // Full-width subtle background track
         drawLine(
             color = trackColor,
             start = Offset(0f, midY),
-            end = Offset(splitX - 8.dp.toPx(), midY),
+            end = Offset(size.width, midY),
             strokeWidth = strokePx,
             cap = StrokeCap.Round
         )
 
-        // Material 3 Expressive animated bold wavy right segment
+        // Smooth full-width traveling wave
         val path = Path()
-        val amplitude = 5.0.dp.toPx()
-        val wavelength = 34.dp.toPx()
-        val startX = splitX
-        val endX = size.width
-        val steps = 96
+        val amplitude = 3.5.dp.toPx()
+        val wavelength = 32.dp.toPx()
+        val steps = 120
         for (i in 0..steps) {
             val t = i / steps.toFloat()
-            val x = startX + (endX - startX) * t
-            val y = midY + amplitude * sin(((x - startX) / wavelength) * (2.0 * PI).toFloat() - phase)
+            val x = size.width * t
+            val envelope = kotlin.math.sin(t * PI).toFloat()
+            val y = midY + amplitude * envelope * sin((x / wavelength) * (2.0 * PI).toFloat() - phase)
             if (i == 0) path.moveTo(x, y) else path.lineTo(x, y)
         }
         drawPath(

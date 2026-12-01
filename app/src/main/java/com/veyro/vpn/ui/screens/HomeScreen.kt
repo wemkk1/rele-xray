@@ -37,6 +37,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
+import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.ArrowDownward
 import androidx.compose.material.icons.rounded.ArrowUpward
 import androidx.compose.material.icons.rounded.PowerSettingsNew
@@ -80,6 +81,7 @@ fun HomeScreen(
     onToggleVpn: () -> Unit,
     onNavigateToServers: () -> Unit,
     onScanQr: () -> Unit,
+    onAddLink: () -> Unit = {},
     onOpenUrl: (String) -> Unit = {},
     modifier: Modifier = Modifier
 ) {
@@ -146,7 +148,7 @@ fun HomeScreen(
             }
         }
 
-        Spacer(modifier = Modifier.height(20.dp))
+        Spacer(modifier = Modifier.weight(1f))
 
         // Distinct Hero Status Card
         VeyroHeroStatusCard(
@@ -163,20 +165,43 @@ fun HomeScreen(
             onToggleVpn = onToggleVpn
         )
 
-        Spacer(modifier = Modifier.weight(1f))
+        Spacer(modifier = Modifier.height(12.dp))
 
         AnimatedVisibility(
-            visible = uiState.subscriptions.isEmpty(),
+            visible = uiState.subscriptions.isEmpty() && uiState.selectedServer == null,
             enter = expandVertically(spring(stiffness = Spring.StiffnessMediumLow)) + fadeIn(),
             exit = shrinkVertically(spring(stiffness = Spring.StiffnessMediumLow)) + fadeOut()
         ) {
-            Column {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 FilledTonalButton(
-                    onClick = onScanQr,
-                    shape = CircleShape,
+                    onClick = onAddLink,
+                    shape = RoundedCornerShape(20.dp),
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(54.dp)
+                        .height(50.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.Add,
+                        contentDescription = null,
+                        modifier = Modifier.size(20.dp)
+                    )
+                    Spacer(modifier = Modifier.width(10.dp))
+                    Text(
+                        text = if (uiState.settings.language == com.veyro.vpn.domain.model.AppLanguage.RU) {
+                            "Добавить ссылку / vless://"
+                        } else {
+                            "Add link / vless://"
+                        },
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                }
+                FilledTonalButton(
+                    onClick = onScanQr,
+                    shape = RoundedCornerShape(20.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(50.dp)
                 ) {
                     Icon(
                         imageVector = Icons.Rounded.QrCodeScanner,
@@ -190,7 +215,7 @@ fun HomeScreen(
                         fontWeight = FontWeight.SemiBold
                     )
                 }
-                Spacer(modifier = Modifier.height(12.dp))
+                Spacer(modifier = Modifier.height(4.dp))
             }
         }
 
@@ -256,18 +281,18 @@ private fun VeyroHeroStatusCard(
     val spinAnim = remember { androidx.compose.animation.core.Animatable(0f) }
     LaunchedEffect(status) {
         if (status != VpnStatus.DISCONNECTED) {
-            // Fast 1-second burst spin on connect, then smoothly transition into a slow steady rotation
+            // Gentle initial turn on connect, then slow steady rotation
             spinAnim.animateTo(
-                targetValue = spinAnim.value + 540f,
+                targetValue = spinAnim.value + 120f,
                 animationSpec = tween(
-                    durationMillis = 1000,
+                    durationMillis = 900,
                     easing = androidx.compose.animation.core.FastOutSlowInEasing
                 )
             )
             while (true) {
                 spinAnim.animateTo(
                     targetValue = spinAnim.value + 360f,
-                    animationSpec = tween(durationMillis = 16000, easing = LinearEasing)
+                    animationSpec = tween(durationMillis = 24000, easing = LinearEasing)
                 )
             }
         }
@@ -457,7 +482,7 @@ private fun SelectedServerCard(
                     initialValue = 0f,
                     targetValue = 360f,
                     animationSpec = infiniteRepeatable(
-                        animation = tween(durationMillis = 10000, easing = LinearEasing),
+                        animation = tween(durationMillis = 24000, easing = LinearEasing),
                         repeatMode = RepeatMode.Restart
                     ),
                     label = "homeServerBadgeAngle"

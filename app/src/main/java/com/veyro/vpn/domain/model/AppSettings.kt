@@ -115,6 +115,7 @@ data class AppSettings(
     val accentColor: AppAccentColor = defaultAppAccentColor(),
     val fontStyle: AppFontStyle = AppFontStyle.GOOGLE,
     val blurMode: AppBlurMode = AppBlurMode.GLASS,
+    val blurPercent: Int = 60,
     val userAgent: String = "happ/4.12.0/android",
     val hwid: String = ""
 )

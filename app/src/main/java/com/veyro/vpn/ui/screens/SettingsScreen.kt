@@ -195,6 +195,7 @@ fun SettingsScreen(
     onSetAccentColor: (AppAccentColor) -> Unit,
     onSetFontStyle: (AppFontStyle) -> Unit,
     onSetBlurMode: (AppBlurMode) -> Unit,
+    onSetBlurPercent: (Int) -> Unit = {},
     onSetUserAgent: (String) -> Unit,
     onOpenUrl: (String) -> Unit,
     onCheckUpdates: () -> Unit = {},
@@ -223,11 +224,11 @@ fun SettingsScreen(
         targetState = currentPage,
         transitionSpec = {
             if (targetState != SettingsPage.ROOT && initialState == SettingsPage.ROOT) {
-                (fadeIn(tween(220)) + slideInHorizontally(tween(240)) { it / 4 })
-                    .togetherWith(fadeOut(tween(180)) + slideOutHorizontally(tween(200)) { -it / 6 })
+                (fadeIn(tween(110)) + slideInHorizontally(tween(120)) { it / 5 })
+                    .togetherWith(fadeOut(tween(90)) + slideOutHorizontally(tween(100)) { -it / 6 })
             } else {
-                (fadeIn(tween(220)) + slideInHorizontally(tween(240)) { -it / 4 })
-                    .togetherWith(fadeOut(tween(180)) + slideOutHorizontally(tween(200)) { it / 6 })
+                (fadeIn(tween(110)) + slideInHorizontally(tween(120)) { -it / 5 })
+                    .togetherWith(fadeOut(tween(90)) + slideOutHorizontally(tween(100)) { it / 6 })
             }
         },
         label = "settingsSubpage",
@@ -246,10 +247,12 @@ fun SettingsScreen(
                 accentColor = uiState.settings.accentColor,
                 fontStyle = uiState.settings.fontStyle,
                 blurMode = uiState.settings.blurMode,
+                blurPercent = uiState.settings.blurPercent,
                 onSetThemeMode = onSetThemeMode,
                 onSetAccentColor = onSetAccentColor,
                 onSetFontStyle = onSetFontStyle,
                 onSetBlurMode = onSetBlurMode,
+                onSetBlurPercent = onSetBlurPercent,
                 onBack = { currentPage = SettingsPage.ROOT }
             )
 
@@ -297,6 +300,7 @@ fun SettingsScreen(
                     currentPage = SettingsPage.APPS
                 },
                 onSetUserAgent = onSetUserAgent,
+                onOpenLogs = { currentPage = SettingsPage.LOGS },
                 onBack = { currentPage = SettingsPage.ROOT }
             )
 
@@ -304,14 +308,13 @@ fun SettingsScreen(
                 uiState = uiState,
                 onOpenUrl = onOpenUrl,
                 onCheckUpdates = onCheckUpdates,
-                onOpenLogs = { currentPage = SettingsPage.LOGS },
                 onExportBackup = onExportBackup,
                 onImportBackup = onImportBackup,
                 onBack = { currentPage = SettingsPage.ROOT }
             )
 
             SettingsPage.LOGS -> LogsSettingsPage(
-                onBack = { currentPage = SettingsPage.ABOUT }
+                onBack = { currentPage = SettingsPage.XRAY }
             )
 
             SettingsPage.APPS -> PerAppProxyPage(
@@ -545,10 +548,12 @@ private fun ThemeSettingsPage(
     accentColor: AppAccentColor,
     fontStyle: AppFontStyle,
     blurMode: AppBlurMode,
+    blurPercent: Int = 60,
     onSetThemeMode: (AppThemeMode) -> Unit,
     onSetAccentColor: (AppAccentColor) -> Unit,
     onSetFontStyle: (AppFontStyle) -> Unit,
     onSetBlurMode: (AppBlurMode) -> Unit,
+    onSetBlurPercent: (Int) -> Unit = {},
     onBack: () -> Unit
 ) {
     val strings = LocalStrings.current
@@ -774,62 +779,40 @@ private fun ThemeSettingsPage(
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Column(modifier = Modifier.padding(16.dp)) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = strings.blurLabel,
-                                style = MaterialTheme.typography.titleMedium,
-                                fontWeight = FontWeight.Medium,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                            Text(
-                                text = blurTiles.firstOrNull { it.first == blurMode }?.second ?: "",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.primary,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                            Spacer(Modifier.height(2.dp))
-                            Text(
-                                text = strings.blurSubtitle,
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-                        Spacer(Modifier.width(12.dp))
-                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            blurTiles.forEach { (opt, _, icon) ->
-                                val selected = blurMode == opt
-                                Surface(
-                                    onClick = { onSetBlurMode(opt) },
-                                    shape = if (selected) CircleShape else RoundedCornerShape(14.dp),
-                                    color = if (selected) {
-                                        MaterialTheme.colorScheme.primary
-                                    } else {
-                                        MaterialTheme.colorScheme.surfaceContainerHigh
-                                    },
-                                    modifier = Modifier.size(42.dp)
-                                ) {
-                                    Box(contentAlignment = Alignment.Center) {
-                                        Icon(
-                                            imageVector = icon,
-                                            contentDescription = null,
-                                            tint = if (selected) {
-                                                MaterialTheme.colorScheme.onPrimary
-                                            } else {
-                                                MaterialTheme.colorScheme.onSurfaceVariant
-                                            },
-                                            modifier = Modifier.size(20.dp)
-                                        )
-                                    }
-                                }
+                    Column(modifier = Modifier.fillMaxWidth()) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = strings.blurLabel,
+                                    style = MaterialTheme.typography.titleMedium,
+                                    fontWeight = FontWeight.Medium,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                                Text(
+                                    text = strings.blurSubtitle,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
                             }
+                            Text(
+                                text = "$blurPercent%",
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.SemiBold,
+                                color = MaterialTheme.colorScheme.primary
+                            )
                         }
+                        Spacer(Modifier.height(6.dp))
+                        androidx.compose.material3.Slider(
+                            value = blurPercent.toFloat(),
+                            onValueChange = { onSetBlurPercent(it.toInt()) },
+                            valueRange = 0f..100f,
+                            modifier = Modifier.fillMaxWidth()
+                        )
                     }
                 }
             }
@@ -1304,6 +1287,7 @@ private fun XraySettingsPage(
     onSetPerAppMode: (PerAppMode) -> Unit,
     onOpenAppsPage: () -> Unit,
     onSetUserAgent: (String) -> Unit,
+    onOpenLogs: () -> Unit = {},
     onBack: () -> Unit
 ) {
     val strings = LocalStrings.current
@@ -1673,6 +1657,105 @@ private fun XraySettingsPage(
                         }
                         Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
+
+                    HorizontalDivider(modifier = Modifier.padding(vertical = 12.dp))
+
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable { onOpenLogs() }
+                            .padding(vertical = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = if (settings.language == AppLanguage.RU) "Логи Xray / VPN" else "Xray / VPN Logs",
+                                style = MaterialTheme.typography.bodyLarge,
+                                fontWeight = FontWeight.Medium
+                            )
+                            Text(
+                                text = if (settings.language == AppLanguage.RU) "Просмотр журнала подключений" else "View connection log",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        Icon(Icons.Rounded.Terminal, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                    }
+
+                    HorizontalDivider(modifier = Modifier.padding(vertical = 12.dp))
+
+                    var diagRunning by remember { mutableStateOf(false) }
+                    var diagResult by remember { mutableStateOf<String?>(null) }
+                    val diagScope = rememberCoroutineScope()
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable {
+                                if (!diagRunning) {
+                                    diagRunning = true
+                                    diagResult = null
+                                    diagScope.launch(kotlinx.coroutines.Dispatchers.IO) {
+                                        val res = runCatching {
+                                            val t0 = System.currentTimeMillis()
+                                            val conn = (java.net.URL("https://ipinfo.io/json").openConnection() as javax.net.ssl.HttpsURLConnection).apply {
+                                                connectTimeout = 5000
+                                                readTimeout = 5000
+                                                setRequestProperty("Accept", "application/json")
+                                            }
+                                            val body = conn.inputStream.use { stream ->
+                                                val buf = ByteArray(8192)
+                                                val n = stream.read(buf)
+                                                if (n > 0) String(buf, 0, n, Charsets.UTF_8) else "{}"
+                                            }
+                                            val rtt = System.currentTimeMillis() - t0
+                                            val json = org.json.JSONObject(body)
+                                            val ip = json.optString("ip", "—")
+                                            val country = json.optString("country", "—")
+                                            val org = json.optString("org", "—")
+                                            "IP: $ip ($country)\nISP: $org\nDNS: ${settings.dnsProvider.name}\nRTT: ${rtt} ms"
+                                        }.getOrElse { err ->
+                                            "Ошибка проверки: ${err.message ?: "нет сети"}"
+                                        }
+                                        kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) {
+                                            diagResult = res
+                                            diagRunning = false
+                                        }
+                                    }
+                                }
+                            }
+                            .padding(vertical = 4.dp)
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = if (settings.language == AppLanguage.RU) "Диагностика соединения" else "Connection Diagnostics",
+                                    style = MaterialTheme.typography.bodyLarge,
+                                    fontWeight = FontWeight.Medium
+                                )
+                                Text(
+                                    text = if (diagRunning) "Проверка IP и DNS..." else "Проверить внешний IP, страну, DNS и RTT",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                            if (diagRunning) {
+                                CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp)
+                            } else {
+                                Icon(Icons.Rounded.NetworkCheck, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                            }
+                        }
+                        if (!diagResult.isNullOrBlank()) {
+                            Spacer(Modifier.height(8.dp))
+                            Text(
+                                text = diagResult!!,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.primary
+                            )
+                        }
+                    }
                 }
             }
 
@@ -1828,7 +1911,6 @@ private fun AboutSettingsPage(
     uiState: MainUiState,
     onOpenUrl: (String) -> Unit,
     onCheckUpdates: () -> Unit,
-    onOpenLogs: () -> Unit = {},
     onExportBackup: () -> String = { "[]" },
     onImportBackup: (String, (Int) -> Unit) -> Unit = { _, cb -> cb(0) },
     onBack: () -> Unit
@@ -1883,9 +1965,9 @@ private fun AboutSettingsPage(
             AboutGroupedCard(
                 title = strings.appVersionLabel,
                 subtitle = BuildConfig.VERSION_NAME,
-                badgeText = strings.betaBadge,
-                badgeBg = MaterialTheme.colorScheme.primaryContainer,
-                badgeFg = MaterialTheme.colorScheme.onPrimaryContainer,
+                badgeText = null,
+                badgeBg = Color.Transparent,
+                badgeFg = Color.Unspecified,
                 shape = RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp, bottomStart = 6.dp, bottomEnd = 6.dp)
             )
             AboutGroupedCard(
@@ -2044,111 +2126,6 @@ private fun AboutSettingsPage(
                                 modifier = Modifier.size(20.dp)
                             )
                         }
-                    }
-                }
-            }
-            Surface(
-                onClick = onOpenLogs,
-                shape = RoundedCornerShape(6.dp),
-                color = MaterialTheme.colorScheme.surfaceContainerLow,
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 18.dp, vertical = 16.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = if (uiState.settings.language == AppLanguage.RU) "Логи Xray / VPN" else "Xray / VPN Logs",
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.Medium
-                        )
-                        Spacer(Modifier.height(3.dp))
-                        Text(
-                            text = if (uiState.settings.language == AppLanguage.RU) "Просмотр журнала подключений" else "View connection log",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                    Icon(Icons.Rounded.Terminal, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
-                }
-            }
-            var diagRunning by remember { mutableStateOf(false) }
-            var diagResult by remember { mutableStateOf<String?>(null) }
-            val diagScope = rememberCoroutineScope()
-            Surface(
-                onClick = {
-                    if (!diagRunning) {
-                        diagRunning = true
-                        diagResult = null
-                        diagScope.launch(kotlinx.coroutines.Dispatchers.IO) {
-                            val res = runCatching {
-                                val t0 = System.currentTimeMillis()
-                                val conn = (java.net.URL("https://ipinfo.io/json").openConnection() as javax.net.ssl.HttpsURLConnection).apply {
-                                    connectTimeout = 5000
-                                    readTimeout = 5000
-                                    setRequestProperty("Accept", "application/json")
-                                }
-                                val body = conn.inputStream.use { stream ->
-                                    val buf = ByteArray(8192)
-                                    val n = stream.read(buf)
-                                    if (n > 0) String(buf, 0, n, Charsets.UTF_8) else "{}"
-                                }
-                                val rtt = System.currentTimeMillis() - t0
-                                val json = org.json.JSONObject(body)
-                                val ip = json.optString("ip", "—")
-                                val country = json.optString("country", "—")
-                                val org = json.optString("org", "—")
-                                "IP: $ip ($country)\nISP: $org\nDNS: ${uiState.settings.dnsProvider.name}\nRTT: ${rtt} ms"
-                            }.getOrElse { err ->
-                                "Ошибка проверки: ${err.message ?: "нет сети"}"
-                            }
-                            kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) {
-                                diagResult = res
-                                diagRunning = false
-                            }
-                        }
-                    }
-                },
-                shape = RoundedCornerShape(6.dp),
-                color = MaterialTheme.colorScheme.surfaceContainerLow,
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 16.dp)) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = if (uiState.settings.language == AppLanguage.RU) "Диагностика соединения" else "Connection Diagnostics",
-                                style = MaterialTheme.typography.titleMedium,
-                                fontWeight = FontWeight.Medium
-                            )
-                            Spacer(Modifier.height(3.dp))
-                            Text(
-                                text = if (diagRunning) "Проверка IP и DNS..." else "Проверить внешний IP, страну, DNS и RTT",
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-                        if (diagRunning) {
-                            CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp)
-                        } else {
-                            Icon(Icons.Rounded.NetworkCheck, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
-                        }
-                    }
-                    if (!diagResult.isNullOrBlank()) {
-                        Spacer(Modifier.height(10.dp))
-                        Text(
-                            text = diagResult!!,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.primary
-                        )
                     }
                 }
             }

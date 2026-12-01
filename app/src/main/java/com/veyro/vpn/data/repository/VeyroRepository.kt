@@ -618,6 +618,7 @@ class VeyroRepository(
     suspend fun setAccentColor(accent: AppAccentColor) = prefs.setAccentColor(accent)
     suspend fun setFontStyle(font: AppFontStyle) = prefs.setFontStyle(font)
     suspend fun setBlurMode(blur: AppBlurMode) = prefs.setBlurMode(blur)
+    suspend fun setBlurPercent(percent: Int) = prefs.setBlurPercent(percent)
     suspend fun setUserAgent(userAgent: String) = prefs.setUserAgent(userAgent)
 
     private fun validateSubscriptionUrl(rawUrl: String) {

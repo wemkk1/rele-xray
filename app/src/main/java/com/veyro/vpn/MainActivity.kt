@@ -296,7 +296,7 @@ class MainActivity : ComponentActivity() {
                             AnimatedContent(
                                 targetState = selectedTab,
                                 transitionSpec = {
-                                    fadeIn(tween(180)) togetherWith fadeOut(tween(140))
+                                    fadeIn(tween(110)) togetherWith fadeOut(tween(90))
                                 },
                                 label = "tabTransition",
                                 modifier = Modifier
@@ -314,6 +314,7 @@ class MainActivity : ComponentActivity() {
                                         onToggleVpn = toggleVpn,
                                         onNavigateToServers = { selectedTab = 1 },
                                         onScanQr = launchQrScanner,
+                                        onAddLink = { selectedTab = 1 },
                                         onOpenUrl = openExternalUrl
                                     )
 
@@ -362,6 +363,7 @@ class MainActivity : ComponentActivity() {
                                         onSetAccentColor = viewModel::setAccentColor,
                                         onSetFontStyle = viewModel::setFontStyle,
                                         onSetBlurMode = viewModel::setBlurMode,
+                                        onSetBlurPercent = viewModel::setBlurPercent,
                                         onSetUserAgent = viewModel::setUserAgent,
                                         onOpenUrl = openExternalUrl,
                                         onCheckUpdates = viewModel::checkForUpdatesManual,
@@ -395,7 +397,7 @@ class MainActivity : ComponentActivity() {
                             ) {
                                 FloatingPillBottomNav(
                                     selectedTab = selectedTab,
-                                    blurMode = uiState.settings.blurMode,
+                                    blurPercent = uiState.settings.blurPercent,
                                     backdropLayer = backdropLayer,
                                     homeLabel = strings.navHome,
                                     serversLabel = strings.navServers,
@@ -429,7 +431,7 @@ class MainActivity : ComponentActivity() {
 @Composable
 private fun FloatingPillBottomNav(
     selectedTab: Int,
-    blurMode: AppBlurMode,
+    blurPercent: Int,
     backdropLayer: GraphicsLayer,
     homeLabel: String,
     serversLabel: String,
@@ -438,15 +440,16 @@ private fun FloatingPillBottomNav(
     onSelectTab: (Int) -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val barShape = RoundedCornerShape(22.dp)
     Row(
         modifier = modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.Center,
         verticalAlignment = Alignment.CenterVertically
     ) {
         FrostedPillSurface(
-            shape = CircleShape,
+            shape = barShape,
             containerColor = MaterialTheme.colorScheme.surfaceContainer,
-            blurMode = blurMode,
+            blurPercent = blurPercent,
             backdropLayer = backdropLayer
         ) {
             Row(
@@ -477,40 +480,18 @@ private fun FloatingPillBottomNav(
 
         Spacer(modifier = Modifier.width(10.dp))
 
-        val settingsBg by animateColorAsState(
-            targetValue = if (selectedTab == 3) {
-                MaterialTheme.colorScheme.primaryContainer
-            } else {
-                MaterialTheme.colorScheme.surfaceContainer
-            },
-            animationSpec = tween(220),
-            label = "settingsCircleBg"
-        )
-        val settingsFg by animateColorAsState(
-            targetValue = if (selectedTab == 3) {
-                MaterialTheme.colorScheme.onPrimaryContainer
-            } else {
-                MaterialTheme.colorScheme.onSurfaceVariant
-            },
-            animationSpec = tween(220),
-            label = "settingsCircleFg"
-        )
         FrostedPillSurface(
-            shape = CircleShape,
-            containerColor = settingsBg,
-            blurMode = blurMode,
-            backdropLayer = backdropLayer,
-            onClick = { onSelectTab(3) }
+            shape = barShape,
+            containerColor = MaterialTheme.colorScheme.surfaceContainer,
+            blurPercent = blurPercent,
+            backdropLayer = backdropLayer
         ) {
-            Box(
-                contentAlignment = Alignment.Center,
-                modifier = Modifier.size(58.dp)
-            ) {
-                Icon(
-                    imageVector = Icons.Rounded.Settings,
-                    contentDescription = settingsLabel,
-                    tint = settingsFg,
-                    modifier = Modifier.size(24.dp)
+            Box(modifier = Modifier.padding(horizontal = 7.dp, vertical = 7.dp)) {
+                NavPillItem(
+                    selected = selectedTab == 3,
+                    icon = Icons.Rounded.Settings,
+                    label = settingsLabel,
+                    onClick = { onSelectTab(3) }
                 )
             }
         }
@@ -523,14 +504,17 @@ private class OffsetHolder(var value: Offset = Offset.Zero)
 private fun FrostedPillSurface(
     shape: Shape,
     containerColor: Color,
-    blurMode: AppBlurMode,
+    blurPercent: Int,
     backdropLayer: GraphicsLayer,
     modifier: Modifier = Modifier,
     onClick: (() -> Unit)? = null,
     content: @Composable () -> Unit
 ) {
     val offsetHolder = remember { OffsetHolder() }
-    val useBlur = blurMode != AppBlurMode.OFF
+    val clampedBlur = blurPercent.coerceIn(0, 100)
+    val useBlur = clampedBlur > 0
+    val radiusDp = clampedBlur * 0.28f
+    val surfaceAlpha = 1f - (clampedBlur / 100f) * 0.38f
 
     Box(
         modifier = modifier
@@ -545,7 +529,7 @@ private fun FrostedPillSurface(
             Canvas(
                 modifier = Modifier
                     .matchParentSize()
-                    .blur(blurMode.radiusDp.dp, BlurredEdgeTreatment(shape))
+                    .blur(radiusDp.dp, BlurredEdgeTreatment(shape))
                     .clip(shape)
             ) {
                 clipRect {
@@ -561,7 +545,7 @@ private fun FrostedPillSurface(
 
         Box(
             modifier = Modifier
-                .background(containerColor.copy(alpha = blurMode.surfaceAlpha), shape)
+                .background(containerColor.copy(alpha = surfaceAlpha), shape)
                 .then(
                     if (useBlur) {
                         Modifier.border(
@@ -593,22 +577,23 @@ private fun NavPillItem(
 ) {
     val pillBg by animateColorAsState(
         targetValue = if (selected) MaterialTheme.colorScheme.primaryContainer else Color.Transparent,
-        animationSpec = tween(220),
+        animationSpec = tween(110),
         label = "navPillBg"
     )
     val contentTint by animateColorAsState(
         targetValue = if (selected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
-        animationSpec = tween(220),
+        animationSpec = tween(110),
         label = "navPillFg"
     )
+    val itemShape = RoundedCornerShape(16.dp)
 
     Surface(
         onClick = onClick,
-        shape = CircleShape,
+        shape = itemShape,
         color = pillBg,
         modifier = Modifier
             .height(44.dp)
-            .clip(CircleShape)
+            .clip(itemShape)
     ) {
         Row(
             modifier = Modifier.padding(

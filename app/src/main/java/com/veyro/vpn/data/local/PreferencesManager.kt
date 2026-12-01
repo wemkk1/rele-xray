@@ -69,6 +69,7 @@ class PreferencesManager(private val context: Context) {
         val ACCENT_COLOR = stringPreferencesKey("accent_color")
         val FONT_STYLE = stringPreferencesKey("font_style")
         val BLUR_MODE = stringPreferencesKey("blur_mode")
+        val BLUR_PERCENT = intPreferencesKey("blur_percent")
 
         val USER_AGENT = stringPreferencesKey("user_agent")
         val HWID = stringPreferencesKey("hwid")
@@ -165,6 +166,12 @@ class PreferencesManager(private val context: Context) {
             accentColor = accentColor,
             fontStyle = fontStyle,
             blurMode = blurMode,
+            blurPercent = (prefs[Keys.BLUR_PERCENT] ?: when (blurMode) {
+                AppBlurMode.OFF -> 0
+                AppBlurMode.SUBTLE -> 35
+                AppBlurMode.GLASS -> 60
+                AppBlurMode.STRONG -> 100
+            }).coerceIn(0, 100),
             userAgent = prefs[Keys.USER_AGENT]?.ifBlank { null }
                 ?: "happ/4.12.0/android",
             hwid = savedHwid
@@ -373,6 +380,19 @@ class PreferencesManager(private val context: Context) {
 
     suspend fun setBlurMode(blur: AppBlurMode) {
         context.dataStore.edit { it[Keys.BLUR_MODE] = blur.name }
+    }
+
+    suspend fun setBlurPercent(percent: Int) {
+        val clamped = percent.coerceIn(0, 100)
+        context.dataStore.edit {
+            it[Keys.BLUR_PERCENT] = clamped
+            it[Keys.BLUR_MODE] = when {
+                clamped == 0 -> AppBlurMode.OFF.name
+                clamped < 45 -> AppBlurMode.SUBTLE.name
+                clamped < 80 -> AppBlurMode.GLASS.name
+                else -> AppBlurMode.STRONG.name
+            }
+        }
     }
 
     companion object {

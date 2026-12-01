@@ -771,6 +771,10 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch { repository.setBlurMode(blur) }
     }
 
+    fun setBlurPercent(percent: Int) {
+        viewModelScope.launch { repository.setBlurPercent(percent.coerceIn(0, 100)) }
+    }
+
     fun setUserAgent(userAgent: String) {
         viewModelScope.launch { repository.setUserAgent(userAgent) }
     }
