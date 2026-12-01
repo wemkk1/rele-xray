@@ -1,6 +1,7 @@
 package com.veyro.vpn.ui.screens
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.rememberCoroutineScope
@@ -1880,7 +1881,6 @@ private fun XraySettingsPage(
 
             // Спуффер / Маскировка (M3E style matching photos 6 & 7)
             var spoofExpanded by rememberSaveable { mutableStateOf(false) }
-            var editingSpoofField by remember { mutableStateOf<Triple<String, String, String>?>(null) }
 
             Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
                 Surface(
@@ -2087,8 +2087,10 @@ private fun XraySettingsPage(
                             } else {
                                 RoundedCornerShape(6.dp)
                             }
+                            var fieldDraft by remember(key, value) { mutableStateOf(value) }
+                            val focusRequester = remember(key) { androidx.compose.ui.focus.FocusRequester() }
                             Surface(
-                                onClick = { editingSpoofField = Triple(key, label, value) },
+                                onClick = { focusRequester.requestFocus() },
                                 shape = rowShape,
                                 color = MaterialTheme.colorScheme.surfaceContainerLow,
                                 modifier = Modifier.fillMaxWidth()
@@ -2101,12 +2103,24 @@ private fun XraySettingsPage(
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
                                     Column(modifier = Modifier.weight(1f)) {
-                                        Text(
-                                            text = value,
-                                            style = MaterialTheme.typography.bodyLarge,
-                                            fontWeight = FontWeight.Medium,
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis
+                                        BasicTextField(
+                                            value = fieldDraft,
+                                            onValueChange = { next ->
+                                                val sanitized = next.filter { !it.isISOControl() }.take(64)
+                                                fieldDraft = sanitized
+                                                if (sanitized.isNotBlank()) {
+                                                    onUpdateSpoofField(key, sanitized)
+                                                }
+                                            },
+                                            singleLine = true,
+                                            textStyle = MaterialTheme.typography.bodyLarge.copy(
+                                                color = MaterialTheme.colorScheme.onSurface,
+                                                fontWeight = FontWeight.Medium
+                                            ),
+                                            cursorBrush = androidx.compose.ui.graphics.SolidColor(MaterialTheme.colorScheme.primary),
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .focusRequester(focusRequester)
                                         )
                                         Text(
                                             text = label,
@@ -2116,6 +2130,7 @@ private fun XraySettingsPage(
                                     }
                                     Spacer(Modifier.width(12.dp))
                                     Surface(
+                                        onClick = { focusRequester.requestFocus() },
                                         shape = RoundedCornerShape(14.dp),
                                         color = MaterialTheme.colorScheme.surfaceContainerHigh,
                                         modifier = Modifier.size(width = 36.dp, height = 42.dp)
@@ -2134,37 +2149,6 @@ private fun XraySettingsPage(
                         }
                     }
                 }
-            }
-
-            editingSpoofField?.let { (key, label, currentValue) ->
-                var draft by remember(key) { mutableStateOf(currentValue) }
-                AlertDialog(
-                    onDismissRequest = { editingSpoofField = null },
-                    title = { Text(label) },
-                    text = {
-                        OutlinedTextField(
-                            value = draft,
-                            onValueChange = { draft = it },
-                            singleLine = true,
-                            modifier = Modifier.fillMaxWidth()
-                        )
-                    },
-                    confirmButton = {
-                        TextButton(
-                            onClick = {
-                                onUpdateSpoofField(key, draft)
-                                editingSpoofField = null
-                            }
-                        ) {
-                            Text(if (settings.language == AppLanguage.RU) "Сохранить" else "Save")
-                        }
-                    },
-                    dismissButton = {
-                        TextButton(onClick = { editingSpoofField = null }) {
-                            Text(strings.cancel)
-                        }
-                    }
-                )
             }
         }
     }
