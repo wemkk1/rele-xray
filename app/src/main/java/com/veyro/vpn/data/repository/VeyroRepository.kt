@@ -699,7 +699,7 @@ class VeyroRepository(
         val osVer = sanitizeHeader(currentSettings.spoofOsVersion).ifBlank { Build.VERSION.RELEASE ?: "15" }
         val model = sanitizeHeader(currentSettings.spoofDeviceModel).ifBlank { "${Build.MANUFACTURER} ${Build.MODEL}".trim() }
         val effectiveUa = when (currentSettings.spooferMode) {
-            com.veyro.vpn.domain.model.SpooferMode.HAPP -> "happ/$appVer/${osName.lowercase()}"
+            com.veyro.vpn.domain.model.SpooferMode.HAPP -> "Happ/$appVer/$osName"
             com.veyro.vpn.domain.model.SpooferMode.INCY -> "INCY/$appVer/${osName.lowercase()}"
             com.veyro.vpn.domain.model.SpooferMode.DISABLED -> "Veyro/${BuildConfig.VERSION_NAME}/android"
         }

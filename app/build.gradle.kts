@@ -35,8 +35,8 @@ android {
         applicationId = "com.veyro.vpn"
         minSdk = 31
         targetSdk = 35
-        versionCode = 7
-        versionName = "0.12.0"
+        versionCode = 8
+        versionName = "0.12.1"
         buildConfigField("String", "BUILD_TIME", "\"$buildTimeFormatted\"")
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"

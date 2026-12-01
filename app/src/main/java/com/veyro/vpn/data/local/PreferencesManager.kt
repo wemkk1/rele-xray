@@ -185,14 +185,14 @@ class PreferencesManager(private val context: Context) {
                 AppBlurMode.STRONG -> 100
             }).coerceIn(0, 100),
             userAgent = prefs[Keys.USER_AGENT]?.ifBlank { null }
-                ?: "happ/4.12.0/android",
+                ?: "Happ/4.13.0/Android",
             spooferMode = runCatching {
                 com.veyro.vpn.domain.model.SpooferMode.valueOf(
                     prefs[Keys.SPOOFER_MODE] ?: com.veyro.vpn.domain.model.SpooferMode.HAPP.name
                 )
             }.getOrDefault(com.veyro.vpn.domain.model.SpooferMode.HAPP),
             sendHwid = prefs[Keys.SEND_HWID] ?: true,
-            spoofAppVersion = prefs[Keys.SPOOF_APP_VERSION]?.ifBlank { null } ?: "4.11.2",
+            spoofAppVersion = prefs[Keys.SPOOF_APP_VERSION]?.ifBlank { null } ?: "4.13.0",
             spoofLang = prefs[Keys.SPOOF_LANG]?.ifBlank { null } ?: "ru",
             spoofOs = prefs[Keys.SPOOF_OS]?.ifBlank { null } ?: "Android",
             spoofOsVersion = prefs[Keys.SPOOF_OS_VERSION]?.ifBlank { null } ?: "17",
@@ -213,7 +213,7 @@ class PreferencesManager(private val context: Context) {
     suspend fun setUserAgent(userAgent: String) {
         context.dataStore.edit { prefs ->
             prefs[Keys.USER_AGENT] = userAgent.trim().ifEmpty {
-                "happ/4.12.0/android"
+                "Happ/4.13.0/Android"
             }
         }
     }
@@ -399,7 +399,7 @@ class PreferencesManager(private val context: Context) {
         context.dataStore.edit { prefs ->
             prefs[Keys.SPOOFER_MODE] = mode.name
             prefs[Keys.USER_AGENT] = when (mode) {
-                com.veyro.vpn.domain.model.SpooferMode.HAPP -> "happ/4.12.0/android"
+                com.veyro.vpn.domain.model.SpooferMode.HAPP -> "Happ/4.13.0/Android"
                 com.veyro.vpn.domain.model.SpooferMode.INCY -> "INCY/2.0/android"
                 com.veyro.vpn.domain.model.SpooferMode.DISABLED -> "Veyro/android"
             }
@@ -414,7 +414,7 @@ class PreferencesManager(private val context: Context) {
         val clean = value.trim().filter { !it.isISOControl() }.take(64)
         context.dataStore.edit { prefs ->
             when (field) {
-                "appVersion" -> prefs[Keys.SPOOF_APP_VERSION] = clean.ifBlank { "4.11.2" }
+                "appVersion" -> prefs[Keys.SPOOF_APP_VERSION] = clean.ifBlank { "4.13.0" }
                 "lang" -> prefs[Keys.SPOOF_LANG] = clean.ifBlank { "ru" }
                 "os" -> prefs[Keys.SPOOF_OS] = clean.ifBlank { "Android" }
                 "osVersion" -> prefs[Keys.SPOOF_OS_VERSION] = clean.ifBlank { "17" }
