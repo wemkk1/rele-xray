@@ -113,7 +113,14 @@ import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.TextField
+import androidx.compose.material3.TextFieldDefaults
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
@@ -1077,6 +1084,8 @@ private fun PingSettingsPage(
     val strings = LocalStrings.current
     val settings = uiState.settings
     var testUrlDraft by remember(settings.pingTestUrl) { mutableStateOf(settings.pingTestUrl) }
+    var urlFocused by remember { mutableStateOf(false) }
+    val focusManager = LocalFocusManager.current
 
     SubpageScaffold(title = strings.pingSectionTitle, onBack = onBack) {
         Surface(
@@ -1277,15 +1286,26 @@ private fun PingSettingsPage(
                         }
 
                         Spacer(Modifier.height(14.dp))
-                        OutlinedTextField(
+                        TextField(
                             value = testUrlDraft,
-                            onValueChange = {
-                                testUrlDraft = it
-                                onSetPingTestUrl(it)
-                            },
+                            onValueChange = { testUrlDraft = it.take(2048) },
                             label = { Text(strings.pingTestUrlLabel) },
                             singleLine = true,
-                            modifier = Modifier.fillMaxWidth()
+                            shape = RoundedCornerShape(24.dp),
+                            colors = TextFieldDefaults.colors(
+                                focusedContainerColor = MaterialTheme.colorScheme.secondaryContainer,
+                                unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+                                focusedIndicatorColor = Color.Transparent,
+                                unfocusedIndicatorColor = Color.Transparent
+                            ),
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, imeAction = ImeAction.Done),
+                            keyboardActions = KeyboardActions(onDone = { focusManager.clearFocus() }),
+                            modifier = Modifier.fillMaxWidth().onFocusChanged {
+                                if (urlFocused && !it.isFocused && testUrlDraft != settings.pingTestUrl) {
+                                    onSetPingTestUrl(testUrlDraft)
+                                }
+                                urlFocused = it.isFocused
+                            }
                         )
                     }
                 }
@@ -2532,12 +2552,18 @@ private fun TelegramLogo(tint: Color, modifier: Modifier = Modifier) {
         val w = size.width
         val h = size.height
         val path = androidx.compose.ui.graphics.Path().apply {
-            moveTo(0.92f * w, 0.14f * h)
-            lineTo(0.08f * w, 0.46f * h)
-            lineTo(0.36f * w, 0.58f * h)
-            lineTo(0.76f * w, 0.30f * h)
-            lineTo(0.45f * w, 0.64f * h)
-            lineTo(0.74f * w, 0.86f * h)
+            moveTo(0.10f * w, 0.44f * h)
+            lineTo(0.87f * w, 0.14f * h)
+            quadraticTo(0.96f * w, 0.10f * h, 0.94f * w, 0.20f * h)
+            lineTo(0.81f * w, 0.84f * h)
+            quadraticTo(0.79f * w, 0.93f * h, 0.71f * w, 0.87f * h)
+            lineTo(0.50f * w, 0.71f * h)
+            lineTo(0.39f * w, 0.81f * h)
+            lineTo(0.40f * w, 0.61f * h)
+            lineTo(0.77f * w, 0.29f * h)
+            lineTo(0.32f * w, 0.55f * h)
+            lineTo(0.10f * w, 0.49f * h)
+            quadraticTo(0.04f * w, 0.47f * h, 0.10f * w, 0.44f * h)
             close()
         }
         drawPath(path = path, color = tint)

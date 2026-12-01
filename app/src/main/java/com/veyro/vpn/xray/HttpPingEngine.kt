@@ -375,6 +375,20 @@ object HttpPingEngine {
         }
     }
 
+    suspend fun pingActiveTunnel(socksPort: Int, testUrl: String, timeoutMs: Int): Long? =
+        withContext(Dispatchers.IO) {
+            probeViaSocksGet(socksPort, sanitizeTestUrl(testUrl), timeoutMs.coerceIn(500, 15_000))
+        }
+
+    private fun probeViaSocksGet(socksPort: Int, url: String, timeoutMs: Int): Long? {
+        val client = buildSocksOkHttpClient(socksPort, timeoutMs, ConnectionPool(0, 1, TimeUnit.MILLISECONDS))
+        return try {
+            executeTimedCall(client, Request.Builder().url(url).get().header("Connection", "close").build())
+        } finally {
+            shutdownClient(client)
+        }
+    }
+
     private fun executeTimedCall(client: OkHttpClient, request: Request): Long? {
         return runCatching {
             val start = SystemClock.elapsedRealtime()
@@ -396,6 +410,7 @@ object HttpPingEngine {
     ): OkHttpClient {
         val timeout = timeoutMs.toLong()
         return OkHttpClient.Builder()
+            .proxy(java.net.Proxy.NO_PROXY)
             .socketFactory(Socks5SocketFactory("127.0.0.1", socksPort))
             .dns(RemoteSocksDns)
             .connectionPool(pool)
@@ -429,7 +444,7 @@ object HttpPingEngine {
             host != "0.0.0.0" &&
             !host.contains("::ffff:")
         return if ((scheme == "https" || scheme == "http") &&
-            safeHost &&
+            safeHost && parsed?.rawUserInfo == null &&
             !trimmed.any { it.isISOControl() || it.isWhitespace() }
         ) {
             trimmed

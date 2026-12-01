@@ -116,19 +116,28 @@ import com.veyro.vpn.vpn.VeyroVpnService
 
 class MainActivity : ComponentActivity() {
     private var updateDownloading = false
+    private val updateProgress = kotlinx.coroutines.flow.MutableStateFlow<Int?>(null)
     private var pendingUpdate: java.io.File? = null
 
     private fun downloadUpdate() {
         if (updateDownloading) return
+        if (pendingUpdate != null) {
+            installUpdate()
+            return
+        }
         updateDownloading = true
-        android.widget.Toast.makeText(this, "Скачивание обновления…", android.widget.Toast.LENGTH_LONG).show()
+        updateProgress.value = 0
         lifecycleScope.launch {
             try {
                 pendingUpdate = withContext(Dispatchers.IO) {
-                    com.veyro.vpn.util.AppUpdater.download(this@MainActivity)
+                    com.veyro.vpn.util.AppUpdater.download(this@MainActivity) { updateProgress.value = it }
                 }
+                updateProgress.value = 100
                 installUpdate()
+            } catch (error: kotlinx.coroutines.CancellationException) {
+                throw error
             } catch (error: Exception) {
+                updateProgress.value = null
                 android.widget.Toast.makeText(this@MainActivity, "Не удалось обновить приложение", android.widget.Toast.LENGTH_LONG).show()
             } finally { updateDownloading = false }
         }
@@ -142,9 +151,10 @@ class MainActivity : ComponentActivity() {
             return
         }
         val uri = androidx.core.content.FileProvider.getUriForFile(this, "$packageName.updates", file)
-        pendingUpdate = null
         startActivity(Intent(Intent.ACTION_VIEW).setDataAndType(uri, "application/vnd.android.package-archive")
             .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION))
+        pendingUpdate = null
+        updateProgress.value = null
     }
 
     override fun onResume() {
@@ -164,6 +174,7 @@ class MainActivity : ComponentActivity() {
         }
 
         setContent {
+            val downloadProgress by updateProgress.collectAsStateWithLifecycle()
             val uiState by viewModel.uiState.collectAsStateWithLifecycle()
             val pendingAutoConnectServerId by viewModel.pendingAutoConnectServerId.collectAsStateWithLifecycle()
 
@@ -350,7 +361,7 @@ class MainActivity : ComponentActivity() {
                             AnimatedContent(
                                 targetState = selectedTab,
                                 transitionSpec = {
-                                    fadeIn(tween(110)) togetherWith fadeOut(tween(90))
+                                    fadeIn(tween(150)) togetherWith fadeOut(tween(110))
                                 },
                                 label = "tabTransition",
                                 modifier = Modifier
@@ -367,6 +378,8 @@ class MainActivity : ComponentActivity() {
                                         uiState = uiState,
                                         onToggleVpn = toggleVpn,
                                         onNavigateToServers = { selectedTab = 1 },
+                                        updateProgress = downloadProgress,
+                                        onPingTunnel = viewModel::checkTunnelPing,
                                         onScanQr = launchQrScanner,
                                         onAddLink = { selectedTab = 1 },
                                         onOpenUrl = openExternalUrl
@@ -511,7 +524,7 @@ private fun FloatingPillBottomNav(
     onSelectTab: (Int) -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val barShape = RoundedCornerShape(22.dp)
+    val barShape = CircleShape
     Row(
         modifier = modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.Center,

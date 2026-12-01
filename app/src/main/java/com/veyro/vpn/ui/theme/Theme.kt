@@ -276,7 +276,7 @@ fun VeyroTheme(
     } else {
         AppAccentColor.OCEAN
     },
-    fontStyle: AppFontStyle = AppFontStyle.GOOGLE,
+    fontStyle: AppFontStyle = AppFontStyle.SAN_FRANCISCO,
     content: @Composable () -> Unit
 ) {
     val systemDark = isSystemInDarkTheme()

@@ -5,6 +5,7 @@ import android.content.pm.PackageManager
 import com.veyro.vpn.BuildConfig
 import java.io.File
 import java.net.URL
+import java.security.MessageDigest
 import javax.net.ssl.HttpsURLConnection
 import org.json.JSONObject
 
@@ -15,7 +16,7 @@ internal object AppUpdater {
     private fun connect(raw: String): HttpsURLConnection {
         var url = URL(raw)
         repeat(6) {
-            require(url.protocol == "https" && url.userInfo == null &&
+            require(url.protocol == "https" && url.userInfo == null && (url.port == -1 || url.port == 443) &&
                 url.host in setOf("api.github.com", "github.com", "release-assets.githubusercontent.com", "objects.githubusercontent.com"))
             val connection = (url.openConnection() as HttpsURLConnection).apply {
                 instanceFollowRedirects = false
@@ -39,20 +40,24 @@ internal object AppUpdater {
         error("Too many redirects")
     }
 
-    fun download(context: Context): File {
+    fun download(context: Context, onProgress: (Int) -> Unit): File {
         val metadata = connect("https://api.github.com/repos/wemkk1/veyro-xray/releases/latest")
         val root = try {
             val text = metadata.inputStream.use { it.readImportText(2 * 1024 * 1024) }
             JSONObject(text)
         } finally { metadata.disconnect() }
         require(!root.optBoolean("draft") && !root.optBoolean("prerelease"))
+        val tag = root.getString("tag_name")
+        require(Regex("v[0-9]+[.][0-9]+[.][0-9]+").matches(tag)) { "Invalid release tag" }
+        val assetName = "veyro-$tag-universal.apk"
         val assets = root.getJSONArray("assets")
         val asset = (0 until assets.length()).map { assets.getJSONObject(it) }.single {
-            it.getString("name").endsWith("-universal.apk") &&
-                !it.getString("name").contains("debug", true)
+            it.getString("name") == assetName
         }
         val url = asset.getString("browser_download_url")
-        require(url.startsWith(REPO) && asset.getLong("size") in 1..MAX_BYTES)
+        require(url == "$REPO$tag/$assetName" && asset.getLong("size") in 1..MAX_BYTES)
+        val digest = MessageDigest.getInstance("SHA-256")
+        val expectedDigest = asset.optString("digest", "").takeUnless { it.isBlank() || it == "null" }
         val folder = File(context.cacheDir, "updates").apply { mkdirs() }
         val connection = connect(url)
         val file = File.createTempFile("release-universal-", ".apk", folder)
@@ -61,21 +66,34 @@ internal object AppUpdater {
                 file.outputStream().use { output ->
                     val buffer = ByteArray(32 * 1024)
                     var total = 0L
+                    var percent = 0
+                    val expectedSize = asset.getLong("size")
                     while (true) {
                         val count = input.read(buffer)
                         if (count < 0) break
                         total += count
                         require(total <= MAX_BYTES) { "APK too large" }
                         output.write(buffer, 0, count)
+                        digest.update(buffer, 0, count)
+                        val next = (total * 100 / expectedSize).toInt().coerceAtMost(99)
+                        if (next != percent) {
+                            percent = next
+                            onProgress(percent)
+                        }
                     }
-                    require(total == asset.getLong("size")) { "Incomplete APK" }
+                    require(total == expectedSize) { "Incomplete APK" }
                 }
+            }
+            if (expectedDigest != null) {
+                val actualDigest = digest.digest().joinToString("") { "%02x".format(it) }
+                require(expectedDigest == "sha256:$actualDigest") { "APK digest mismatch" }
             }
             val pm = context.packageManager
             val archive = pm.getPackageArchiveInfo(file.path, PackageManager.GET_SIGNING_CERTIFICATES)
                 ?: error("Invalid APK")
             val installed = pm.getPackageInfo(context.packageName, PackageManager.GET_SIGNING_CERTIFICATES)
             require(archive.packageName == BuildConfig.APPLICATION_ID &&
+                archive.versionName == tag.removePrefix("v") &&
                 archive.longVersionCode > installed.longVersionCode) { "Unexpected APK version or package" }
             val trusted = installed.signingInfo?.apkContentsSigners?.map { it.toCharsString() }?.toSet()
             val downloaded = archive.signingInfo?.apkContentsSigners?.map { it.toCharsString() }?.toSet()

@@ -68,8 +68,14 @@ import androidx.compose.material.icons.rounded.Storage
 import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material.icons.rounded.UploadFile
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.draw.scale
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -92,7 +98,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
-import androidx.compose.ui.draw.scale
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
@@ -1236,65 +1241,31 @@ private fun SubscriptionStackCard(
                     }
                 }
 
-                DropdownMenu(
-                    expanded = menuExpanded,
-                    onDismissRequest = { menuExpanded = false }
-                ) {
+                ExpressiveActionsMenu(menuExpanded, { menuExpanded = false }) {
                     if (!subscription.isLocal) {
-                        DropdownMenuItem(
-                            text = { Text(strings.refreshBtn) },
-                            leadingIcon = { Icon(Icons.Rounded.Refresh, contentDescription = null) },
-                            onClick = {
-                                menuExpanded = false
-                                onRefresh()
-                            }
-                        )
+                        ExpressiveMenuAction(strings.refreshBtn, Icons.Rounded.Refresh) {
+                            menuExpanded = false
+                            onRefresh()
+                        }
                     }
-                    DropdownMenuItem(
-                        text = {
-                            Text(
-                                if (subscription.isPinned) strings.unpinAction else strings.pinAction
-                            )
-                        },
-                        leadingIcon = { Icon(Icons.Rounded.PushPin, contentDescription = null) },
-                        onClick = {
-                            menuExpanded = false
-                            onTogglePin()
-                        }
-                    )
-                    DropdownMenuItem(
-                        text = { Text(strings.subSettingsAction) },
-                        leadingIcon = { Icon(Icons.Rounded.Tune, contentDescription = null) },
-                        onClick = {
-                            menuExpanded = false
-                            onToggleSettings()
-                        }
-                    )
+                    ExpressiveMenuAction(if (subscription.isPinned) strings.unpinAction else strings.pinAction, Icons.Rounded.PushPin) {
+                        menuExpanded = false
+                        onTogglePin()
+                    }
+                    ExpressiveMenuAction(strings.subSettingsAction, Icons.Rounded.Tune) {
+                        menuExpanded = false
+                        onToggleSettings()
+                    }
                     if (subscription.url.isNotBlank()) {
-                        DropdownMenuItem(
-                            text = { Text("Скопировать URL") },
-                            leadingIcon = { Icon(Icons.Rounded.ContentCopy, contentDescription = null) },
-                            onClick = {
-                                menuExpanded = false
-                                onCopyUrl()
-                            }
-                        )
-                    }
-                    HorizontalDivider()
-                    DropdownMenuItem(
-                        text = { Text(strings.deleteAction, color = MaterialTheme.colorScheme.error) },
-                        leadingIcon = {
-                            Icon(
-                                Icons.Rounded.DeleteOutline,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.error
-                            )
-                        },
-                        onClick = {
+                        ExpressiveMenuAction(if (uiStateLanguageRu(strings)) "Скопировать URL" else "Copy URL", Icons.Rounded.ContentCopy) {
                             menuExpanded = false
-                            onDelete()
+                            onCopyUrl()
                         }
-                    )
+                    }
+                    ExpressiveMenuAction(strings.deleteAction, Icons.Rounded.DeleteOutline, destructive = true) {
+                        menuExpanded = false
+                        onDelete()
+                    }
                 }
             }
 
@@ -1652,41 +1623,81 @@ private fun ExpressiveServerItem(
             }
         }
 
-        DropdownMenu(
-            expanded = serverMenuExpanded,
-            onDismissRequest = { serverMenuExpanded = false }
+        ExpressiveActionsMenu(serverMenuExpanded, { serverMenuExpanded = false }) {
+            ExpressiveMenuAction(strings.pingLabel, Icons.Rounded.NetworkCheck) {
+                serverMenuExpanded = false
+                onPing()
+            }
+            ExpressiveMenuAction(if (isPinned) strings.unpinAction else strings.pinAction, Icons.Rounded.PushPin) {
+                serverMenuExpanded = false
+                onTogglePin()
+            }
+            ExpressiveMenuAction(strings.deleteAction, Icons.Rounded.DeleteOutline, destructive = true) {
+                serverMenuExpanded = false
+                onDelete()
+            }
+        }
+    }
+}
+
+@Composable
+private fun ExpressiveActionsMenu(
+    expanded: Boolean,
+    onDismiss: () -> Unit,
+    content: @Composable ColumnScope.() -> Unit
+) {
+    DropdownMenu(
+        expanded = expanded,
+        onDismissRequest = onDismiss,
+        shape = RoundedCornerShape(28.dp),
+        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh
+    ) {
+        Column(
+            modifier = Modifier.widthIn(min = 200.dp, max = 280.dp).padding(horizontal = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+            content = content
+        )
+    }
+}
+
+@Composable
+private fun ExpressiveMenuAction(
+    label: String,
+    icon: ImageVector,
+    destructive: Boolean = false,
+    onClick: () -> Unit
+) {
+    val colors = MaterialTheme.colorScheme
+    val interaction = remember { MutableInteractionSource() }
+    val pressed by interaction.collectIsPressedAsState()
+    val scale by animateFloatAsState(
+        targetValue = if (pressed) 0.96f else 1f,
+        animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
+        label = "menuActionScale"
+    )
+    Surface(
+        modifier = Modifier.fillMaxWidth().scale(scale),
+        onClick = onClick,
+        interactionSource = interaction,
+        shape = CircleShape,
+        color = if (destructive) colors.errorContainer else colors.surfaceContainerHighest,
+        contentColor = if (destructive) colors.onErrorContainer else colors.onSurface
+    ) {
+        Row(
+            modifier = Modifier.heightIn(min = 48.dp).padding(horizontal = 8.dp, vertical = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            DropdownMenuItem(
-                text = { Text(strings.pingLabel) },
-                leadingIcon = { Icon(Icons.Rounded.NetworkCheck, contentDescription = null) },
-                onClick = {
-                    serverMenuExpanded = false
-                    onPing()
+            Surface(
+                shape = CircleShape,
+                color = if (destructive) colors.error else colors.secondaryContainer,
+                contentColor = if (destructive) colors.onError else colors.onSecondaryContainer
+            ) {
+                Box(Modifier.size(36.dp), contentAlignment = Alignment.Center) {
+                    Icon(icon, contentDescription = null, modifier = Modifier.size(20.dp))
                 }
-            )
-            DropdownMenuItem(
-                text = { Text(if (isPinned) strings.unpinAction else strings.pinAction) },
-                leadingIcon = { Icon(Icons.Rounded.PushPin, contentDescription = null) },
-                onClick = {
-                    serverMenuExpanded = false
-                    onTogglePin()
-                }
-            )
-            HorizontalDivider()
-            DropdownMenuItem(
-                text = { Text(strings.deleteAction, color = MaterialTheme.colorScheme.error) },
-                leadingIcon = {
-                    Icon(
-                        Icons.Rounded.DeleteOutline,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.error
-                    )
-                },
-                onClick = {
-                    serverMenuExpanded = false
-                    onDelete()
-                }
-            )
+            }
+            Text(label, style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(end = 8.dp))
         }
     }
 }

@@ -146,8 +146,8 @@ class PreferencesManager(private val context: Context) {
         }
 
         val fontStyle = runCatching {
-            AppFontStyle.valueOf(prefs[Keys.FONT_STYLE] ?: AppFontStyle.GOOGLE.name)
-        }.getOrDefault(AppFontStyle.GOOGLE)
+            AppFontStyle.valueOf(prefs[Keys.FONT_STYLE] ?: AppFontStyle.SAN_FRANCISCO.name)
+        }.getOrDefault(AppFontStyle.SAN_FRANCISCO)
 
         val blurMode = runCatching {
             AppBlurMode.valueOf(prefs[Keys.BLUR_MODE] ?: AppBlurMode.GLASS.name)

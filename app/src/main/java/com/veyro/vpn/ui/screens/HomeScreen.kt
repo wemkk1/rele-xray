@@ -47,6 +47,14 @@ import androidx.compose.material.icons.rounded.QrCodeScanner
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.TextButton
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -82,14 +90,27 @@ fun HomeScreen(
     onToggleVpn: () -> Unit,
     onNavigateToServers: () -> Unit,
     onScanQr: () -> Unit,
+    updateProgress: Int? = null,
+    onPingTunnel: () -> Unit = {},
     onAddLink: () -> Unit = {},
     onOpenUrl: (String) -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val strings = LocalStrings.current
     val hasServer = uiState.selectedServer != null || uiState.vpnStatus != VpnStatus.DISCONNECTED
-    val activeSub = uiState.subscriptions.firstOrNull { it.id == uiState.selectedServer?.subscriptionId }
 
+    val russian = uiState.settings.language == com.veyro.vpn.domain.model.AppLanguage.RU
+    val view = LocalView.current
+    var previousStatus by remember { mutableStateOf(uiState.vpnStatus) }
+    var retry by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(uiState.vpnStatus) {
+        val status = uiState.vpnStatus
+        if (previousStatus == VpnStatus.CONNECTING && status == VpnStatus.CONNECTED) {
+            view.performHapticFeedback(android.view.HapticFeedbackConstants.CONFIRM)
+        }
+        retry = previousStatus == VpnStatus.CONNECTING && status == VpnStatus.DISCONNECTED
+        previousStatus = status
+    }
     var nowMs by remember { mutableLongStateOf(System.currentTimeMillis()) }
     LaunchedEffect(uiState.vpnStatus, uiState.trafficStats.connectedSinceMs) {
         while (uiState.vpnStatus == VpnStatus.CONNECTED && uiState.trafficStats.connectedSinceMs > 0L) {
@@ -162,8 +183,12 @@ fun HomeScreen(
             uploadSpeedBps = uiState.trafficStats.uploadSpeedBytesPerSec,
             selectedServer = uiState.selectedServer,
             externalIp = uiState.externalIp,
+            tunnelPingMs = uiState.tunnelPingMs,
+            onPingTunnel = onPingTunnel,
             availableUpdate = uiState.availableUpdate,
             onOpenUrl = onOpenUrl,
+            updateProgress = updateProgress,
+            russian = russian,
             onToggleVpn = onToggleVpn
         )
 
@@ -222,16 +247,24 @@ fun HomeScreen(
         }
 
         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            SelectedServerCard(
-                server = uiState.selectedServer,
-                subscriptionName = activeSub?.name,
-                isTunnelActive = uiState.vpnStatus != VpnStatus.DISCONNECTED,
-                onClick = onNavigateToServers
-            )
+            AnimatedContent(
+                targetState = uiState.selectedServer,
+                contentKey = { it?.id },
+                transitionSpec = { fadeIn(tween(160)) togetherWith fadeOut(tween(100)) },
+                label = "selectedServer"
+            ) { server ->
+                SelectedServerCard(
+                    server = server,
+                    subscriptionName = uiState.subscriptions.firstOrNull { it.id == server?.subscriptionId }?.name,
+                    isTunnelActive = uiState.vpnStatus != VpnStatus.DISCONNECTED,
+                    onClick = onNavigateToServers
+                )
+            }
 
             BottomConnectPill(
                 status = uiState.vpnStatus,
                 enabled = hasServer,
+                retryLabel = if (retry) (if (russian) "Повторить" else "Retry") else null,
                 onClick = onToggleVpn
             )
         }
@@ -250,7 +283,11 @@ private fun VeyroHeroStatusCard(
     uploadSpeedBps: Long,
     selectedServer: ServerConfig?,
     externalIp: String?,
+    tunnelPingMs: Long?,
+    onPingTunnel: () -> Unit,
     availableUpdate: com.veyro.vpn.ui.AppUpdateInfo?,
+    updateProgress: Int?,
+    russian: Boolean,
     onOpenUrl: (String) -> Unit,
     onToggleVpn: () -> Unit
 ) {
@@ -262,7 +299,7 @@ private fun VeyroHeroStatusCard(
             VpnStatus.CONNECTING -> MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.72f)
             VpnStatus.DISCONNECTED -> MaterialTheme.colorScheme.surfaceContainerLow
         },
-        animationSpec = tween(300),
+        animationSpec = tween(200),
         label = "heroBg"
     )
 
@@ -282,21 +319,9 @@ private fun VeyroHeroStatusCard(
     }
     val spinAnim = remember { androidx.compose.animation.core.Animatable(0f) }
     LaunchedEffect(status) {
-        if (status != VpnStatus.DISCONNECTED) {
-            // Gentle initial turn on connect, then slow steady rotation
-            spinAnim.animateTo(
-                targetValue = spinAnim.value + 120f,
-                animationSpec = tween(
-                    durationMillis = 900,
-                    easing = androidx.compose.animation.core.FastOutSlowInEasing
-                )
-            )
-            while (true) {
-                spinAnim.animateTo(
-                    targetValue = spinAnim.value + 360f,
-                    animationSpec = tween(durationMillis = 24000, easing = LinearEasing)
-                )
-            }
+        spinAnim.snapTo(0f)
+        if (status == VpnStatus.CONNECTED) {
+            spinAnim.animateTo(360f, tween(420))
         }
     }
     val spinAngle = spinAnim.value
@@ -395,41 +420,47 @@ private fun VeyroHeroStatusCard(
             Spacer(Modifier.height(14.dp))
 
             Row(
+                modifier = Modifier.height(36.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                if (status == VpnStatus.CONNECTED && connectedSinceMs > 0L) {
+                AnimatedVisibility(status == VpnStatus.CONNECTED && connectedSinceMs > 0L,
+                    enter = fadeIn(), exit = fadeOut()) {
                     val elapsed = (nowMs - connectedSinceMs).coerceAtLeast(0L)
                     MetaBadge(text = TrafficFormatter.formatDuration(elapsed))
                 }
-                if (!externalIp.isNullOrBlank()) {
-                    MetaBadge(text = externalIp)
+                AnimatedVisibility(
+                    !externalIp.isNullOrBlank(),
+                    modifier = Modifier.weight(1f, fill = false),
+                    enter = fadeIn(), exit = fadeOut()
+                ) {
+                    MetaBadge(text = externalIp.orEmpty())
                 }
-                if (availableUpdate != null) {
-                    Surface(
-                        onClick = { onOpenUrl(availableUpdate.releaseUrl) },
-                        shape = CircleShape,
-                        color = MaterialTheme.colorScheme.primary
-                    ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(5.dp),
-                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
-                        ) {
-                            Icon(
-                                imageVector = Icons.Rounded.ArrowUpward,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.onPrimary,
-                                modifier = Modifier.size(13.dp)
-                            )
-                            Text(
-                                text = "Обновить",
-                                style = MaterialTheme.typography.labelMedium,
-                                fontWeight = FontWeight.Bold,
-                                color = MaterialTheme.colorScheme.onPrimary
-                            )
-                        }
+                if (status == VpnStatus.CONNECTED) {
+                    val pingText = when {
+                        tunnelPingMs == null -> "GET"
+                        tunnelPingMs == 0L -> "GET …"
+                        tunnelPingMs < 0L -> "GET —"
+                        russian -> "GET $tunnelPingMs мс"
+                        else -> "GET $tunnelPingMs ms"
                     }
+                    MetaBadge(text = pingText, onClick = onPingTunnel)
+                }
+            }
+            if (availableUpdate != null || updateProgress != null) {
+                val progress = updateProgress
+                TextButton(
+                    onClick = { availableUpdate?.let { onOpenUrl(it.releaseUrl) } },
+                    enabled = progress == null || progress == 100
+                ) {
+                    Text(when {
+                        progress == 100 -> if (russian) "Готово к установке" else "Ready to install"
+                        progress != null -> if (russian) "Загрузка $progress%" else "Downloading $progress%"
+                        else -> if (russian) "Обновить" else "Update"
+                    })
+                }
+                if (progress != null && progress < 100) {
+                    LinearProgressIndicator(progress = { progress / 100f }, modifier = Modifier.fillMaxWidth())
                 }
             }
         }
@@ -437,13 +468,16 @@ private fun VeyroHeroStatusCard(
 }
 
 @Composable
-private fun MetaBadge(text: String) {
+private fun MetaBadge(text: String, onClick: (() -> Unit)? = null) {
     Surface(
+        modifier = if (onClick == null) Modifier else Modifier.clip(CircleShape).clickable(onClick = onClick),
         shape = CircleShape,
         color = MaterialTheme.colorScheme.surfaceContainerHigh
     ) {
         Text(
             text = text,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
             style = MaterialTheme.typography.labelMedium,
             fontWeight = FontWeight.SemiBold,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -555,6 +589,7 @@ private fun SelectedServerCard(
 private fun BottomConnectPill(
     status: VpnStatus,
     enabled: Boolean,
+    retryLabel: String?,
     onClick: () -> Unit
 ) {
     val strings = LocalStrings.current
@@ -565,7 +600,7 @@ private fun BottomConnectPill(
             VpnStatus.CONNECTING -> MaterialTheme.colorScheme.tertiaryContainer
             VpnStatus.CONNECTED -> MaterialTheme.colorScheme.primary
         },
-        animationSpec = tween(300),
+        animationSpec = tween(200),
         label = "connectPillBg"
     )
 
@@ -575,12 +610,14 @@ private fun BottomConnectPill(
             VpnStatus.CONNECTING -> MaterialTheme.colorScheme.onTertiaryContainer
             VpnStatus.CONNECTED -> MaterialTheme.colorScheme.onPrimary
         },
-        animationSpec = tween(300),
+        animationSpec = tween(200),
         label = "connectPillFg"
     )
 
+    val interaction = remember { MutableInteractionSource() }
+    val pressed by interaction.collectIsPressedAsState()
     val scale by animateFloatAsState(
-        targetValue = if (status == VpnStatus.CONNECTING) 0.97f else 1f,
+        targetValue = if (pressed || status == VpnStatus.CONNECTING) 0.97f else 1f,
         animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy),
         label = "connectPillScale"
     )
@@ -589,6 +626,7 @@ private fun BottomConnectPill(
     Surface(
         onClick = onClick,
         enabled = enabled,
+        interactionSource = interaction,
         shape = RoundedCornerShape(topStart = topCorner, topEnd = topCorner, bottomStart = 28.dp, bottomEnd = 28.dp),
         color = buttonColor,
         modifier = Modifier
@@ -601,12 +639,13 @@ private fun BottomConnectPill(
             horizontalArrangement = Arrangement.Center,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Icon(
-                imageVector = Icons.Rounded.PowerSettingsNew,
-                contentDescription = null,
-                tint = contentColor,
-                modifier = Modifier.size(22.dp)
-            )
+            Box(Modifier.size(22.dp), contentAlignment = Alignment.Center) {
+                if (status == VpnStatus.CONNECTING) {
+                    CircularProgressIndicator(Modifier.fillMaxSize(), color = contentColor, strokeWidth = 2.dp)
+                } else {
+                    Icon(Icons.Rounded.PowerSettingsNew, null, tint = contentColor)
+                }
+            }
             Spacer(modifier = Modifier.width(10.dp))
             AnimatedContent(
                 targetState = status,
@@ -615,7 +654,7 @@ private fun BottomConnectPill(
             ) { st ->
                 Text(
                     text = when (st) {
-                        VpnStatus.DISCONNECTED -> strings.connect
+                        VpnStatus.DISCONNECTED -> retryLabel ?: strings.connect
                         VpnStatus.CONNECTING -> strings.connecting
                         VpnStatus.CONNECTED -> strings.disconnectAction
                     },

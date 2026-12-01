@@ -78,6 +78,7 @@ data class MainUiState(
     val speedTestState: SpeedTestState = SpeedTestState(),
     val speedTestHistory: List<SpeedTestHistoryEntry> = emptyList(),
     val externalIp: String? = null,
+    val tunnelPingMs: Long? = null,
     val availableUpdate: AppUpdateInfo? = null,
     val banner: ExpressiveBanner? = null
 )
@@ -98,6 +99,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private val externalIp = MutableStateFlow<String?>(null)
     private val availableUpdate = MutableStateFlow<AppUpdateInfo?>(null)
     private var ipFetchJob: Job? = null
+    private var tunnelPingJob: Job? = null
+    private val tunnelPing = MutableStateFlow<Long?>(null)
     private var speedTestJob: Job? = null
     private val _pendingAutoConnectServerId = MutableStateFlow<String?>(null)
     val pendingAutoConnectServerId: StateFlow<String?> = _pendingAutoConnectServerId
@@ -113,14 +116,32 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             combine(VpnStateHolder.status, VpnStateHolder.activeServer) { st, srv ->
                 st to srv?.id
             }.collect { (st, _) ->
+                tunnelPingJob?.cancel()
+                tunnelPing.value = null
                 when (st) {
                     VpnStatus.CONNECTING -> {
                         ipFetchJob?.cancel()
                         externalIp.value = "..."
                     }
-                    VpnStatus.CONNECTED -> refreshExternalIp(useVpnSocks = true)
+                    VpnStatus.CONNECTED -> {
+                        refreshExternalIp(useVpnSocks = true)
+                        checkTunnelPing()
+                    }
                     VpnStatus.DISCONNECTED -> refreshExternalIp(useVpnSocks = false)
                 }
+            }
+        }
+    }
+
+    fun checkTunnelPing() {
+        val port = VpnStateHolder.activeSocksPort ?: return
+        if (VpnStateHolder.status.value != VpnStatus.CONNECTED || tunnelPingJob?.isActive == true) return
+        tunnelPing.value = 0L
+        tunnelPingJob = viewModelScope.launch {
+            val settings = repository.getSettings()
+            val latency = com.veyro.vpn.xray.HttpPingEngine.pingActiveTunnel(port, settings.pingTestUrl, settings.pingTimeoutMs)
+            if (VpnStateHolder.status.value == VpnStatus.CONNECTED && VpnStateHolder.activeSocksPort == port) {
+                tunnelPing.value = latency ?: -1L
             }
         }
     }
@@ -147,11 +168,16 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                         connectTimeout = 5000
                         readTimeout = 5000
                         useCaches = false
+                        instanceFollowRedirects = false
                         setRequestProperty("Connection", "close")
                         setRequestProperty("User-Agent", "curl/8.0")
                     }
-                    conn.inputStream.bufferedReader().use { it.readText().trim() }
-                        .takeIf { it.isNotEmpty() && it.length <= 45 && !it.contains('<') && !it.contains(' ') }
+                    try {
+                        if (conn.responseCode != 200) null else conn.inputStream.use { it.readImportText(128) }
+                            .trim().takeIf { it.isNotEmpty() && it.length <= 45 && it.all { ch -> ch in "0123456789abcdefABCDEF:." } }
+                    } finally {
+                        conn.disconnect()
+                    }
                 }.getOrNull()
                 if (ip != null) {
                     externalIp.value = ip
@@ -318,9 +344,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         repoFlow,
         statusFlow,
         metaFlow,
-        combine(externalIp, availableUpdate) { ip, upd -> ip to upd }
+        combine(externalIp, availableUpdate, tunnelPing, ::Triple)
     ) { repo, vpn, loading, ipAndUpd ->
-        val (ip, upd) = ipAndUpd
+        val (ip, upd, latency) = ipAndUpd
         val (status, stats, vpnError) = vpn
         val selected = repo.servers.firstOrNull { it.id == repo.selectedId } ?: repo.servers.firstOrNull()
         val mergedStats = if (status == VpnStatus.DISCONNECTED) {
@@ -351,6 +377,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             speedTestState = loading.speedTestState,
             speedTestHistory = repo.speedTestHistory,
             externalIp = ip,
+            tunnelPingMs = latency,
             availableUpdate = upd,
             banner = activeBanner
         )
