@@ -669,7 +669,7 @@ private fun NavPillItem(
         animationSpec = tween(110),
         label = "navPillFg"
     )
-    val itemShape = RoundedCornerShape(16.dp)
+    val itemShape = CircleShape
 
     Surface(
         onClick = onClick,

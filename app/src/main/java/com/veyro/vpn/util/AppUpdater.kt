@@ -48,7 +48,7 @@ internal object AppUpdater {
         } finally { metadata.disconnect() }
         require(!root.optBoolean("draft") && !root.optBoolean("prerelease"))
         val tag = root.getString("tag_name")
-        require(Regex("v[0-9]+[.][0-9]+[.][0-9]+").matches(tag)) { "Invalid release tag" }
+        require(Regex("v[0-9]+(?:[.][0-9]+){2,3}").matches(tag)) { "Invalid release tag" }
         val assetName = "veyro-$tag-universal.apk"
         val assets = root.getJSONArray("assets")
         val asset = (0 until assets.length()).map { assets.getJSONObject(it) }.single {
