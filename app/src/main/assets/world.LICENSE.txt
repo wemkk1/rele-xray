@@ -1,0 +1,5 @@
+Natural Earth, 1:110m admin 0 countries.
+Source: https://github.com/nvkelso/natural-earth-vector/blob/master/geojson/ne_110m_admin_0_countries.geojson
+Natural Earth data is public domain.
+Terms: https://www.naturalearthdata.com/about/terms-of-use/
+Country borders are cartographic data and do not imply endorsement.

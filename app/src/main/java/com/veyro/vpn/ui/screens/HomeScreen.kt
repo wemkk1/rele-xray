@@ -93,6 +93,7 @@ fun HomeScreen(
     updateProgress: Int? = null,
     onPingTunnel: () -> Unit = {},
     onAddLink: () -> Unit = {},
+    onSelectMapServer: (ServerConfig) -> Unit = {},
     onOpenUrl: (String) -> Unit = {},
     modifier: Modifier = Modifier
 ) {
@@ -171,7 +172,27 @@ fun HomeScreen(
             }
         }
 
-        Spacer(modifier = Modifier.weight(1f))
+        androidx.compose.foundation.layout.BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
+            if (maxHeight >= 260.dp) {
+                Box(Modifier.align(Alignment.BottomCenter)) {
+                    com.veyro.vpn.ui.components.WorldMapCard(uiState.servers, uiState.selectedServer?.id, onSelectMapServer)
+                }
+            } else {
+                var showMap by remember { mutableStateOf(false) }
+                TextButton(onClick = { showMap = true }, modifier = Modifier.align(Alignment.Center)) {
+                    Icon(Icons.Rounded.Public, contentDescription = null)
+                    Spacer(Modifier.width(8.dp))
+                    Text("Карта серверов")
+                }
+                if (showMap) androidx.compose.ui.window.Dialog(onDismissRequest = { showMap = false }) {
+                    com.veyro.vpn.ui.components.WorldMapCard(uiState.servers, uiState.selectedServer?.id) {
+                        onSelectMapServer(it)
+                        showMap = false
+                    }
+                }
+            }
+        }
+        Spacer(modifier = Modifier.height(12.dp))
 
         // Distinct Hero Status Card
         VeyroHeroStatusCard(

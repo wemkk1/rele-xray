@@ -312,6 +312,19 @@ class VeyroVpnService : VpnService() {
         val app = application as VeyroApplication
 
         statsJob = serviceScope.launch {
+            val sessionId = java.util.UUID.randomUUID().toString()
+            val startedAt = System.currentTimeMillis()
+            val startedElapsed = android.os.SystemClock.elapsedRealtime()
+            var sessionRx = 0L
+            var sessionTx = 0L
+            suspend fun checkpoint(finished: Boolean, create: Boolean = false) {
+                app.preferencesManager.saveSession(com.veyro.vpn.domain.model.VpnSession(
+                    id = sessionId, serverName = server.name.take(160), startedAtMs = startedAt,
+                    durationSeconds = (android.os.SystemClock.elapsedRealtime() - startedElapsed).coerceAtLeast(0) / 1000,
+                    downloadBytes = sessionRx, uploadBytes = sessionTx,
+                    finished = finished, tunEnabled = tunEnabled
+                ), create)
+            }
             var lastRx = 0L
             var lastTx = 0L
             var pendingRx = 0L
@@ -323,6 +336,7 @@ class VeyroVpnService : VpnService() {
             var runningTotalTx = baseTx
 
             try {
+                checkpoint(false, create = true)
                 while (isActive && VpnStateHolder.status.value == VpnStatus.CONNECTED) {
                     delay(1000L)
                     pendingSec += 1L
@@ -336,6 +350,8 @@ class VeyroVpnService : VpnService() {
                         if (raw != null && raw.size >= 2) {
                             currentRx = raw[0].coerceAtLeast(0L)
                             currentTx = raw[1].coerceAtLeast(0L)
+                            sessionRx = currentRx
+                            sessionTx = currentTx
                             deltaRx = (currentRx - lastRx).coerceAtLeast(0L)
                             deltaTx = (currentTx - lastTx).coerceAtLeast(0L)
                             lastRx = currentRx
@@ -367,6 +383,7 @@ class VeyroVpnService : VpnService() {
 
                     widgetTick++
                     if (widgetTick % 5 == 0) {
+                        checkpoint(false)
                         if (pendingRx > 0L || pendingTx > 0L || pendingSec > 0L) {
                             app.repository.addTrafficBytes(pendingRx, pendingTx, pendingSec)
                             pendingRx = 0L
@@ -377,6 +394,7 @@ class VeyroVpnService : VpnService() {
                     }
                 }
             } finally {
+                withContext(NonCancellable) { checkpoint(true) }
                 if (pendingRx > 0L || pendingTx > 0L || pendingSec > 0L) {
                     withContext(NonCancellable) {
                         app.repository.addTrafficBytes(pendingRx, pendingTx, pendingSec)

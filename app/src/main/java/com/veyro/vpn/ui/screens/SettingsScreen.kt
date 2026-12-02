@@ -180,6 +180,7 @@ import kotlin.math.sin
 
 private enum class SettingsPage {
     ROOT,
+    TRANSFER,
     THEME,
     LANGUAGE,
     STATS,
@@ -261,6 +262,9 @@ fun SettingsScreen(
             .statusBarsPadding()
     ) { page ->
         when (page) {
+            SettingsPage.TRANSFER -> SubpageScaffold("Перенос настроек", { currentPage = SettingsPage.ROOT }) {
+                com.veyro.vpn.ui.components.SettingsTransferCard()
+            }
             SettingsPage.ROOT -> SettingsRootPage(
                 uiState = uiState,
                 onNavigate = { currentPage = it }
@@ -399,6 +403,14 @@ private fun SettingsRootPage(
             subtitle = "$themeLabel · $fontLabel",
             shape = RoundedCornerShape(topStart = 26.dp, topEnd = 26.dp, bottomStart = 6.dp, bottomEnd = 6.dp),
             onClick = { onNavigate(SettingsPage.THEME) }
+        )
+
+        SettingsMenuRow(
+            icon = Icons.Rounded.Smartphone,
+            title = "Перенос настроек",
+            subtitle = "Сохранить или принять настройки",
+            shape = RoundedCornerShape(6.dp),
+            onClick = { onNavigate(SettingsPage.TRANSFER) }
         )
 
         SettingsMenuRow(

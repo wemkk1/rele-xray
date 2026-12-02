@@ -36,6 +36,28 @@ import java.util.Locale
 private val Context.dataStore: DataStore<Preferences> by preferencesDataStore(name = "veyro_prefs")
 
 class PreferencesManager(private val context: Context) {
+    private val sessionKey = stringPreferencesKey("vpn_sessions")
+    val sessions: Flow<List<com.veyro.vpn.domain.model.VpnSession>> = context.dataStore.data.map {
+        runCatching { json.decodeFromString<List<com.veyro.vpn.domain.model.VpnSession>>(it[sessionKey] ?: "[]") }
+            .getOrDefault(emptyList())
+    }
+
+    suspend fun saveSession(session: com.veyro.vpn.domain.model.VpnSession, create: Boolean = false) {
+        context.dataStore.edit { prefs ->
+            val old = runCatching {
+                json.decodeFromString<List<com.veyro.vpn.domain.model.VpnSession>>(prefs[sessionKey] ?: "[]")
+            }.getOrDefault(emptyList())
+            if (!create && old.none { it.id == session.id }) return@edit
+            prefs[sessionKey] = json.encodeToString((listOf(session) + old.filter { it.id != session.id }).take(100))
+        }
+    }
+
+    suspend fun clearSessions() { context.dataStore.edit { it.remove(sessionKey) } }
+    suspend fun exportSettings(): String = SettingsTransfer.export(context.dataStore.data.first())
+    suspend fun importSettings(raw: String) {
+        val validated = SettingsTransfer.validate(raw)
+        context.dataStore.edit { SettingsTransfer.apply(it, validated) }
+    }
 
     private val json = Json {
         ignoreUnknownKeys = true

@@ -634,6 +634,10 @@ fun StatsScreen(
             }
         }
 
+        Spacer(Modifier.height(12.dp))
+        com.veyro.vpn.ui.components.SessionHistoryCard()
+        Spacer(Modifier.height(12.dp))
+
         // 6. Inline Reset Card
         Surface(
             shape = RoundedCornerShape(topStart = 6.dp, topEnd = 6.dp, bottomStart = 26.dp, bottomEnd = 26.dp),
