@@ -12,6 +12,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
@@ -56,6 +57,18 @@ private fun flagCountry(name: String): String? {
     return null
 }
 
+private data class RouteCity(val name: String, val lon: Float, val lat: Float)
+
+/** Logical route shown by the client; it is not a traceroute claim. */
+private fun logicalRoute(server: ServerConfig?, destinationPoint: Offset?, originCity: String?, originLon: Float?, originLat: Float?): List<RouteCity> {
+    val destination = server?.let { flagCountry(it.name) } ?: return emptyList()
+    val end = destinationPoint?.let { RouteCity(Locale("", destination).displayCountry, it.x, it.y) } ?: return emptyList()
+    val origin = if (!originCity.isNullOrBlank() && originLon != null && originLat != null)
+        RouteCity(originCity, originLon, originLat) else return emptyList()
+    val viaMoscow = Regex("(?i)(?:via|через)\\s*(?:MSK|Москва)").containsMatchIn(server.name)
+    return listOfNotNull(origin, RouteCity("Москва", 37.62f, 55.75f).takeIf { viaMoscow }, end).distinctBy { it.name }
+}
+
 private fun readCountries(raw: String): List<MapCountry> {
     val features = JSONObject(raw).getJSONArray("features")
     return (0 until features.length()).map { index ->
@@ -83,7 +96,8 @@ private fun readCountries(raw: String): List<MapCountry> {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun WorldMapCard(servers: List<ServerConfig>, selectedId: String?, activeServer: ServerConfig?, onSelect: (ServerConfig) -> Unit) {
+fun WorldMapCard(servers: List<ServerConfig>, selectedId: String?, activeServer: ServerConfig?,
+                 originCity: String?, originLon: Float?, originLat: Float?, onSelect: (ServerConfig) -> Unit) {
     val context = LocalContext.current
     val countries by produceState<List<MapCountry>>(emptyList()) {
         value = withContext(Dispatchers.IO) {
@@ -97,6 +111,7 @@ fun WorldMapCard(servers: List<ServerConfig>, selectedId: String?, activeServer:
     val highlighted = grouped.keys.filterNotNull().intersect(countries.map { it.code }.toSet())
     val activeCode = activeServer?.takeUnless { it.isBalancer }?.let { flagCountry(it.name) }
     val activeCountry = countries.firstOrNull { it.code == activeCode }
+    val route = logicalRoute(activeServer, activeCountry?.let { Offset(it.lon, it.lat) }, originCity, originLon, originLat)
     var camera by remember { mutableStateOf(MapViewport()) }
     var movingByHand by remember { mutableStateOf(false) }
     LaunchedEffect(activeCountry?.code) {
@@ -165,8 +180,19 @@ fun WorldMapCard(servers: List<ServerConfig>, selectedId: String?, activeServer:
                         drawCircle(marker, 3.dp.toPx(), point)
                     }
                 }
+                if (route.size > 1) {
+                    route.zipWithNext().forEach { (from, to) ->
+                        drawLine(Color(0xFF63EBA1).copy(alpha = .8f), project(Offset(from.lon, from.lat)), project(Offset(to.lon, to.lat)), 3.dp.toPx())
+                    }
+                    route.forEach { city ->
+                        val point = project(Offset(city.lon, city.lat))
+                        drawCircle(Color(0xFF63EBA1).copy(alpha = .22f), 11.dp.toPx(), point)
+                        drawCircle(Color(0xFF63EBA1), 5.dp.toPx(), point)
+                    }
+                }
             }
-            Text("По флагам в названиях · ${highlighted.size} стран", style = MaterialTheme.typography.labelSmall,
+            Text(if (route.size > 1) "Логический маршрут: ${route.joinToString(" → ") { it.name }}" else "По флагам в названиях · ${highlighted.size} стран",
+                style = MaterialTheme.typography.labelSmall,
                 color = colors.onSurfaceVariant)
         }
     }
