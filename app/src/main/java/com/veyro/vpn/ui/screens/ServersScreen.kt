@@ -1431,7 +1431,7 @@ private fun SubSettingSwitchRow(
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun ExpressiveServerItem(
+internal fun ExpressiveServerItem(
     server: ServerConfig,
     shape: RoundedCornerShape,
     isSelected: Boolean,
@@ -1442,7 +1442,8 @@ private fun ExpressiveServerItem(
     onPing: () -> Unit,
     onTogglePin: () -> Unit = {},
     onDelete: () -> Unit = {},
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    showActions: Boolean = true
 ) {
     val strings = LocalStrings.current
     var serverMenuExpanded by remember { mutableStateOf(false) }
@@ -1509,7 +1510,7 @@ private fun ExpressiveServerItem(
                 .clip(shape)
                 .combinedClickable(
                     onClick = onSelect,
-                    onLongClick = { serverMenuExpanded = true }
+                    onLongClick = if (showActions) ({ serverMenuExpanded = true }) else null
                 )
         ) {
             Row(

@@ -61,6 +61,13 @@ data class AppUpdateInfo(
     val releaseUrl: String
 )
 
+private data class VpnSnapshot(
+    val status: VpnStatus,
+    val stats: TrafficStats,
+    val error: String?,
+    val server: ServerConfig?
+)
+
 data class MainUiState(
     val vpnStatus: VpnStatus = VpnStatus.DISCONNECTED,
     val trafficStats: TrafficStats = TrafficStats(),
@@ -68,6 +75,7 @@ data class MainUiState(
     val subscriptions: List<Subscription> = emptyList(),
     val servers: List<ServerConfig> = emptyList(),
     val selectedServer: ServerConfig? = null,
+    val activeServer: ServerConfig? = null,
     val settings: AppSettings = AppSettings(),
     val xrayVersion: String = "Xray-core 26.11.9",
     val installedApps: List<InstalledAppInfo> = emptyList(),
@@ -323,9 +331,10 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private val statusFlow = combine(
         VpnStateHolder.status,
         VpnStateHolder.trafficStats,
-        VpnStateHolder.lastError
-    ) { status, stats, error ->
-        Triple(status, stats, error)
+        VpnStateHolder.lastError,
+        VpnStateHolder.activeServer
+    ) { status, stats, error, server ->
+        VpnSnapshot(status, stats, error, server)
     }
 
     private val metaFlow = combine(
@@ -347,7 +356,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         combine(externalIp, availableUpdate, tunnelPing, ::Triple)
     ) { repo, vpn, loading, ipAndUpd ->
         val (ip, upd, latency) = ipAndUpd
-        val (status, stats, vpnError) = vpn
+        val (status, stats, vpnError, activeServer) = vpn
         val selected = repo.servers.firstOrNull { it.id == repo.selectedId } ?: repo.servers.firstOrNull()
         val mergedStats = if (status == VpnStatus.DISCONNECTED) {
             stats.copy(
@@ -367,6 +376,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             subscriptions = repo.subscriptions,
             servers = repo.servers,
             selectedServer = selected,
+            activeServer = activeServer.takeIf { status == VpnStatus.CONNECTED },
             settings = repo.settings,
             xrayVersion = loading.xrayVersion,
             installedApps = loading.installedApps,

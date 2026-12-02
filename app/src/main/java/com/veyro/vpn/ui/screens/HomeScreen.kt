@@ -175,7 +175,9 @@ fun HomeScreen(
         androidx.compose.foundation.layout.BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
             if (maxHeight >= 260.dp) {
                 Box(Modifier.align(Alignment.BottomCenter)) {
-                    com.veyro.vpn.ui.components.WorldMapCard(uiState.servers, uiState.selectedServer?.id, onSelectMapServer)
+                    com.veyro.vpn.ui.components.WorldMapCard(
+                        uiState.servers, uiState.selectedServer?.id, uiState.activeServer, onSelectMapServer
+                    )
                 }
             } else {
                 var showMap by remember { mutableStateOf(false) }
@@ -185,7 +187,7 @@ fun HomeScreen(
                     Text("Карта серверов")
                 }
                 if (showMap) androidx.compose.ui.window.Dialog(onDismissRequest = { showMap = false }) {
-                    com.veyro.vpn.ui.components.WorldMapCard(uiState.servers, uiState.selectedServer?.id) {
+                    com.veyro.vpn.ui.components.WorldMapCard(uiState.servers, uiState.selectedServer?.id, uiState.activeServer) {
                         onSelectMapServer(it)
                         showMap = false
                     }

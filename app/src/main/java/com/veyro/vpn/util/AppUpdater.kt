@@ -55,7 +55,8 @@ internal object AppUpdater {
             it.getString("name") == assetName
         }
         val url = asset.getString("browser_download_url")
-        require(url == "$REPO$tag/$assetName" && asset.getLong("size") in 1..MAX_BYTES)
+        val expectedSize = asset.getLong("size")
+        require(url == "$REPO$tag/$assetName" && expectedSize in 1..MAX_BYTES)
         val digest = MessageDigest.getInstance("SHA-256")
         val expectedDigest = asset.optString("digest", "").takeUnless { it.isBlank() || it == "null" }
         val folder = File(context.cacheDir, "updates").apply { mkdirs() }
@@ -67,12 +68,13 @@ internal object AppUpdater {
                     val buffer = ByteArray(32 * 1024)
                     var total = 0L
                     var percent = 0
-                    val expectedSize = asset.getLong("size")
+                    val deadline = android.os.SystemClock.elapsedRealtime() + 10 * 60 * 1000L
                     while (true) {
+                        require(android.os.SystemClock.elapsedRealtime() < deadline) { "APK download timed out" }
                         val count = input.read(buffer)
                         if (count < 0) break
                         total += count
-                        require(total <= MAX_BYTES) { "APK too large" }
+                        require(total <= expectedSize) { "APK exceeds declared size" }
                         output.write(buffer, 0, count)
                         digest.update(buffer, 0, count)
                         val next = (total * 100 / expectedSize).toInt().coerceAtMost(99)

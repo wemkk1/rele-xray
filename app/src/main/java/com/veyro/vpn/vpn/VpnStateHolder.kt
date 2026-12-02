@@ -27,8 +27,8 @@ object VpnStateHolder {
 
     fun setConnecting(server: ServerConfig) {
         _lastError.value = null
-        _activeServer.value = server
         _status.value = VpnStatus.CONNECTING
+        _activeServer.value = server
     }
 
     fun setConnected(server: ServerConfig, totalDownload: Long, totalUpload: Long, socksPort: Int? = null) {

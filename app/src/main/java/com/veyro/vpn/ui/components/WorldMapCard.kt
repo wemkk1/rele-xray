@@ -3,11 +3,13 @@ package com.veyro.vpn.ui.components
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -17,14 +19,33 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.veyro.vpn.domain.model.ServerConfig
+import com.veyro.vpn.ui.screens.ExpressiveServerItem
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
 import java.util.Locale
-import kotlin.math.hypot
 
 private data class MapCountry(val code: String, val lon: Float, val lat: Float, val polygons: List<List<Offset>>)
+
+internal data class MapViewport(val center: Offset = Offset(.5f, .5f), val scale: Float = 1f) {
+    fun project(point: Offset, viewport: Offset): Offset = Offset(
+        (.5f + (point.x - center.x) * scale) * viewport.x,
+        (.5f + (point.y - center.y) * scale) * viewport.y
+    )
+
+    fun bounded(): MapViewport {
+        val inset = .5f / scale
+        return copy(center = Offset(center.x.coerceIn(inset, 1f - inset), center.y.coerceIn(inset, 1f - inset)))
+    }
+
+    fun transform(anchor: Offset, pan: Offset, zoom: Float): MapViewport {
+        val nextScale = (scale * zoom).coerceIn(1f, 8f)
+        return MapViewport(center + anchor / scale - (anchor + pan) / nextScale, nextScale).bounded()
+    }
+}
+
+private fun mapPoint(lon: Float, lat: Float) = Offset((lon + 180f) / 360f, (85f - lat) / 170f)
 
 private fun flagCountry(name: String): String? {
     val points = name.codePoints().toArray()
@@ -62,7 +83,7 @@ private fun readCountries(raw: String): List<MapCountry> {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun WorldMapCard(servers: List<ServerConfig>, selectedId: String?, onSelect: (ServerConfig) -> Unit) {
+fun WorldMapCard(servers: List<ServerConfig>, selectedId: String?, activeServer: ServerConfig?, onSelect: (ServerConfig) -> Unit) {
     val context = LocalContext.current
     val countries by produceState<List<MapCountry>>(emptyList()) {
         value = withContext(Dispatchers.IO) {
@@ -74,33 +95,57 @@ fun WorldMapCard(servers: List<ServerConfig>, selectedId: String?, onSelect: (Se
     var open by remember { mutableStateOf(false) }
     val colors = MaterialTheme.colorScheme
     val highlighted = grouped.keys.filterNotNull().intersect(countries.map { it.code }.toSet())
-    val current = servers.firstOrNull { it.id == selectedId }?.let { flagCountry(it.name) }
-    val pulse by rememberInfiniteTransition(label = "mapPulse").animateFloat(
-        initialValue = 0f, targetValue = 1f,
-        animationSpec = infiniteRepeatable(tween(1600, easing = LinearEasing)),
-        label = "mapSelectedCountry"
-    )
+    val activeCode = activeServer?.takeUnless { it.isBalancer }?.let { flagCountry(it.name) }
+    val activeCountry = countries.firstOrNull { it.code == activeCode }
+    var camera by remember { mutableStateOf(MapViewport()) }
+    var movingByHand by remember { mutableStateOf(false) }
+    LaunchedEffect(activeCountry?.code) {
+        movingByHand = false
+        val target = activeCountry?.let { MapViewport(mapPoint(it.lon, it.lat), 4f).bounded() } ?: MapViewport()
+        val start = camera
+        if (start != target) {
+            animate(0f, 1f, animationSpec = tween(650, easing = FastOutSlowInEasing)) { progress, _ ->
+                if (!movingByHand) {
+                    camera = MapViewport(
+                        start.center + (target.center - start.center) * progress,
+                        start.scale + (target.scale - start.scale) * progress
+                    ).bounded()
+                }
+            }
+        }
+    }
     Surface(shape = RoundedCornerShape(28.dp), color = colors.surfaceContainerLow,
         modifier = Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                Text("Карта серверов", style = MaterialTheme.typography.titleMedium)
+                Text("Карта серверов", style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f).align(androidx.compose.ui.Alignment.CenterVertically))
+                TextButton(onClick = { movingByHand = true; camera = MapViewport() }) { Text("Мир") }
                 TextButton(onClick = { selectedCountry = null; open = true }) { Text("Выбрать") }
             }
-            Canvas(Modifier.fillMaxWidth().height(145.dp)
+            Canvas(Modifier.fillMaxWidth().height(145.dp).clip(RoundedCornerShape(16.dp))
                 .semantics { contentDescription = "Карта стран серверов. Выбрать сервер можно кнопкой «Выбрать»." }
-                .pointerInput(countries, highlighted) {
+                .pointerInput(Unit) {
+                    detectTransformGestures { centroid, pan, zoom, _ ->
+                        movingByHand = true
+                        val point = Offset(centroid.x / size.width - .5f, centroid.y / size.height - .5f)
+                        val delta = Offset(pan.x / size.width, pan.y / size.height)
+                        camera = camera.transform(point, delta, zoom)
+                    }
+                }
+                .pointerInput(countries, highlighted, activeCode) {
                     detectTapGestures { tap ->
-                        val closest = countries.filter { it.code in highlighted }.minByOrNull {
-                            hypot((it.lon + 180) / 360 * size.width - tap.x, (85 - it.lat) / 170 * size.height - tap.y)
-                        }
-                        if (closest != null) {
-                            selectedCountry = closest.code
+                        val viewport = Offset(size.width.toFloat(), size.height.toFloat())
+                        val closest = countries.asSequence().filter { it.code in highlighted || it.code == activeCode }.map {
+                            it to (camera.project(mapPoint(it.lon, it.lat), viewport) - tap).getDistance()
+                        }.minByOrNull { it.second }
+                        if (closest != null && closest.second <= 28.dp.toPx()) {
+                            selectedCountry = closest.first.code
                             open = true
                         }
                     }
                 }) {
-                fun project(p: Offset) = Offset((p.x + 180) / 360 * size.width, (85 - p.y) / 170 * size.height)
+                val viewport = Offset(size.width, size.height)
+                fun project(p: Offset) = camera.project(mapPoint(p.x, p.y), viewport)
                 countries.filter { it.code != "AQ" }.forEach { country ->
                     val path = Path()
                     country.polygons.forEach { ring ->
@@ -110,16 +155,14 @@ fun WorldMapCard(servers: List<ServerConfig>, selectedId: String?, onSelect: (Se
                         }
                         path.close()
                     }
-                    drawPath(path, if (country.code == current) colors.primary else if (country.code in highlighted)
+                    drawPath(path, if (country.code == activeCode) androidx.compose.ui.graphics.Color(0xFF218754) else if (country.code in highlighted)
                         colors.primaryContainer else colors.surfaceContainerHigh)
                     drawPath(path, colors.outlineVariant.copy(alpha = 0.4f), style = Stroke(0.7f))
-                    if (country.code in highlighted) {
+                    if (country.code in highlighted || country.code == activeCode) {
                         val point = project(Offset(country.lon, country.lat))
-                        if (country.code == current) {
-                            drawCircle(colors.primary.copy(alpha = 0.3f * (1f - pulse)), (5 + pulse * 10).dp.toPx(), point)
-                        }
-                        drawCircle(colors.primary.copy(alpha = 0.2f), 8.dp.toPx(), point)
-                        drawCircle(colors.primary, 3.dp.toPx(), point)
+                        val marker = if (country.code == activeCode) androidx.compose.ui.graphics.Color(0xFF63EBA1) else colors.primary
+                        drawCircle(marker.copy(alpha = 0.2f), 8.dp.toPx(), point)
+                        drawCircle(marker, 3.dp.toPx(), point)
                     }
                 }
             }
@@ -141,13 +184,21 @@ fun WorldMapCard(servers: List<ServerConfig>, selectedId: String?, onSelect: (Se
             if (visible.isEmpty()) item { Text("Добавь подписку во вкладке серверов") }
             items(visible.size, key = { visible[it].id }) { index ->
                 val server = visible[index]
-                FilledTonalButton(
-                    onClick = { onSelect(server); open = false },
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    TwemojiText(server.name, modifier = Modifier.weight(1f), maxLines = 1)
-                    if (server.id == selectedId) Text("✓")
-                }
+                ExpressiveServerItem(
+                    server = server,
+                    shape = RoundedCornerShape(
+                        topStart = if (index == 0) 24.dp else 6.dp,
+                        topEnd = if (index == 0) 24.dp else 6.dp,
+                        bottomStart = if (index == visible.lastIndex) 24.dp else 6.dp,
+                        bottomEnd = if (index == visible.lastIndex) 24.dp else 6.dp
+                    ),
+                    isSelected = server.id == selectedId,
+                    isPinging = false,
+                    isTunnelActive = server.id == activeServer?.id,
+                    onSelect = { onSelect(server); open = false },
+                    onPing = {},
+                    showActions = false
+                )
             }
             item { Spacer(Modifier.height(24.dp)) }
         }
