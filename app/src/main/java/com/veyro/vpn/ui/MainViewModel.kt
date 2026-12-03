@@ -86,16 +86,10 @@ data class MainUiState(
     val speedTestState: SpeedTestState = SpeedTestState(),
     val speedTestHistory: List<SpeedTestHistoryEntry> = emptyList(),
     val externalIp: String? = null,
-    val originCity: String? = null,
-    val originLongitude: Float? = null,
-    val originLatitude: Float? = null,
     val tunnelPingMs: Long? = null,
     val availableUpdate: AppUpdateInfo? = null,
     val banner: ExpressiveBanner? = null
 )
-
-private data class OriginLocation(val city: String, val lon: Float, val lat: Float)
-private data class IpSnapshot(val ip: String?, val update: AppUpdateInfo?, val ping: Long?, val origin: OriginLocation?)
 
 class MainViewModel(application: Application) : AndroidViewModel(application) {
 
@@ -111,7 +105,6 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private val installedApps = MutableStateFlow<List<InstalledAppInfo>>(emptyList())
     private val speedTestState = MutableStateFlow(SpeedTestState())
     private val externalIp = MutableStateFlow<String?>(null)
-    private val origin = MutableStateFlow<OriginLocation?>(null)
     private val availableUpdate = MutableStateFlow<AppUpdateInfo?>(null)
     private var ipFetchJob: Job? = null
     private var tunnelPingJob: Job? = null
@@ -196,30 +189,6 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 }.getOrNull()
                 if (ip != null) {
                     externalIp.value = ip
-                    if (!useVpnSocks) {
-                        runCatching {
-                            val geo = (java.net.URL("https://ipinfo.io/json").openConnection(java.net.Proxy.NO_PROXY) as javax.net.ssl.HttpsURLConnection).apply {
-                                connectTimeout = 5000
-                                readTimeout = 5000
-                                instanceFollowRedirects = false
-                            }
-                            try {
-                                if (geo.responseCode == 200) {
-                                    val body = geo.inputStream.use { it.readImportText(8192) }
-                                    val json = org.json.JSONObject(body)
-                                    val coords = json.optString("loc").split(',')
-                                    if (VpnStateHolder.status.value == VpnStatus.DISCONNECTED &&
-                                        json.optString("ip") == ip && coords.size == 2) {
-                                        val lat = coords[0].toFloatOrNull()
-                                        val lon = coords[1].toFloatOrNull()
-                                        if (lat != null && lon != null && lat in -85f..85f && lon in -180f..180f) {
-                                            origin.value = OriginLocation(json.optString("city").take(80), lon, lat)
-                                        }
-                                    }
-                                }
-                            } finally { geo.disconnect() }
-                        }
-                    }
                     return@launch
                 }
             }
@@ -384,11 +353,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         repoFlow,
         statusFlow,
         metaFlow,
-        combine(externalIp, availableUpdate, tunnelPing, origin) { ip, update, ping, source ->
-            IpSnapshot(ip, update, ping, source)
-        }
+        combine(externalIp, availableUpdate, tunnelPing, ::Triple)
     ) { repo, vpn, loading, ipAndUpd ->
-        val (ip, upd, latency, source) = ipAndUpd
+        val (ip, upd, latency) = ipAndUpd
         val (status, stats, vpnError, activeServer) = vpn
         val selected = repo.servers.firstOrNull { it.id == repo.selectedId } ?: repo.servers.firstOrNull()
         val mergedStats = if (status == VpnStatus.DISCONNECTED) {
@@ -420,9 +387,6 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             speedTestState = loading.speedTestState,
             speedTestHistory = repo.speedTestHistory,
             externalIp = ip,
-            originCity = source?.city,
-            originLongitude = source?.lon,
-            originLatitude = source?.lat,
             tunnelPingMs = latency,
             availableUpdate = upd,
             banner = activeBanner

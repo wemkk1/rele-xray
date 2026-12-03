@@ -382,7 +382,6 @@ class MainActivity : ComponentActivity() {
                                         onPingTunnel = viewModel::checkTunnelPing,
                                         onScanQr = launchQrScanner,
                                         onAddLink = { selectedTab = 1 },
-                                        onSelectMapServer = { viewModel.selectServer(it.id) },
                                         onOpenUrl = openExternalUrl
                                     )
 

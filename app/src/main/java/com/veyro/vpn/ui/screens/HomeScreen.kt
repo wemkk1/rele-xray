@@ -93,7 +93,6 @@ fun HomeScreen(
     updateProgress: Int? = null,
     onPingTunnel: () -> Unit = {},
     onAddLink: () -> Unit = {},
-    onSelectMapServer: (ServerConfig) -> Unit = {},
     onOpenUrl: (String) -> Unit = {},
     modifier: Modifier = Modifier
 ) {
@@ -172,30 +171,7 @@ fun HomeScreen(
             }
         }
 
-        androidx.compose.foundation.layout.BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
-            if (maxHeight >= 260.dp) {
-                Box(Modifier.align(Alignment.BottomCenter)) {
-                    com.veyro.vpn.ui.components.WorldMapCard(
-                        uiState.servers, uiState.selectedServer?.id, uiState.activeServer,
-                        uiState.originCity, uiState.originLongitude, uiState.originLatitude, onSelectMapServer
-                    )
-                }
-            } else {
-                var showMap by remember { mutableStateOf(false) }
-                TextButton(onClick = { showMap = true }, modifier = Modifier.align(Alignment.Center)) {
-                    Icon(Icons.Rounded.Public, contentDescription = null)
-                    Spacer(Modifier.width(8.dp))
-                    Text("Карта серверов")
-                }
-                if (showMap) androidx.compose.ui.window.Dialog(onDismissRequest = { showMap = false }) {
-                    com.veyro.vpn.ui.components.WorldMapCard(uiState.servers, uiState.selectedServer?.id, uiState.activeServer,
-                        uiState.originCity, uiState.originLongitude, uiState.originLatitude) {
-                        onSelectMapServer(it)
-                        showMap = false
-                    }
-                }
-            }
-        }
+        Spacer(Modifier.weight(1f))
         Spacer(modifier = Modifier.height(12.dp))
 
         // Distinct Hero Status Card
@@ -350,6 +326,17 @@ private fun VeyroHeroStatusCard(
         }
     }
     val spinAngle = spinAnim.value
+    val idleRotation = if (status == VpnStatus.DISCONNECTED && hasServer) {
+        androidx.compose.animation.core.rememberInfiniteTransition(label = "idlePower")
+            .animateFloat(
+                initialValue = 0f,
+                targetValue = 360f,
+                animationSpec = androidx.compose.animation.core.infiniteRepeatable(
+                    tween(12000, easing = androidx.compose.animation.core.LinearEasing)
+                ),
+                label = "idlePowerRotation"
+            )
+    } else null
 
     Surface(
         shape = RoundedCornerShape(28.dp),
@@ -437,7 +424,9 @@ private fun VeyroHeroStatusCard(
                         } else {
                             MaterialTheme.colorScheme.onSurfaceVariant
                         },
-                        modifier = Modifier.size(21.dp)
+                        modifier = Modifier.size(21.dp).graphicsLayer {
+                            rotationZ = idleRotation?.value ?: 0f
+                        }
                     )
                 }
             }
