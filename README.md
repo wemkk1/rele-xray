@@ -1,4 +1,4 @@
-# Veyro
+# Rele
 
 Modern Android VPN client powered by **Xray-core** (`libXray`) and a custom **Rust TUN bridge** (`netstack-smoltcp` + `tun2`) with a **Material 3 Expressive** UI.
 

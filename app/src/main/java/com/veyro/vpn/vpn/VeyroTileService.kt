@@ -81,7 +81,7 @@ class VeyroTileService : TileService() {
 
     private fun updateTile(status: VpnStatus, serverName: String?, hasServer: Boolean) {
         val tile = qsTile ?: return
-        tile.label = "Veyro"
+        tile.label = "Rele"
         when (status) {
             VpnStatus.CONNECTED -> {
                 tile.state = Tile.STATE_ACTIVE

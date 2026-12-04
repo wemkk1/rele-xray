@@ -18,6 +18,7 @@ import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
@@ -361,7 +362,18 @@ class MainActivity : ComponentActivity() {
                             AnimatedContent(
                                 targetState = selectedTab,
                                 transitionSpec = {
-                                    fadeIn(tween(150)) togetherWith fadeOut(tween(110))
+                                    val forward = targetState > initialState
+                                    val isRtl = layoutDirection == LayoutDirection.Rtl
+                                    val direction = if (forward != isRtl) 1 else -1
+                                    val enter = fadeIn(tween(220)) +
+                                        slideInHorizontally(tween(280, easing = FastOutSlowInEasing)) {
+                                            direction * (it / 10)
+                                        }
+                                    val exit = fadeOut(tween(160)) +
+                                        slideOutHorizontally(tween(220, easing = FastOutSlowInEasing)) {
+                                            -direction * (it / 14)
+                                        }
+                                    enter togetherWith exit
                                 },
                                 label = "tabTransition",
                                 modifier = Modifier

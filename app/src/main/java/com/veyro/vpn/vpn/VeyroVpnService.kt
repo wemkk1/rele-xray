@@ -100,7 +100,7 @@ class VeyroVpnService : VpnService() {
             ACTION_CONNECT, null -> {
                 val requestedServerId = intent?.getStringExtra(EXTRA_SERVER_ID)
                 AppLogBuffer.log("VPN", "Connect requested (serverId=${requestedServerId ?: "selected"})")
-                startForegroundCompat(buildNotification("Veyro", "...", "Отключить"))
+                startForegroundCompat(buildNotification("Rele", "...", "Отключить"))
                 val previousJob = connectJob
                 connectJob = serviceScope.launch {
                     previousJob?.cancelAndJoin()
@@ -229,7 +229,7 @@ class VeyroVpnService : VpnService() {
 
             if (settings.tunEnabled) {
                 val builder = Builder()
-                    .setSession("Veyro")
+                    .setSession("Rele")
                     .setMtu(TUN_MTU)
                     .addAddress(TUN_ADDRESS, 32)
                     .addRoute("0.0.0.0", 0)
@@ -463,7 +463,7 @@ class VeyroVpnService : VpnService() {
 
         return NotificationCompat.Builder(this, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_vpn_key)
-            .setContentTitle("Veyro • $title")
+            .setContentTitle("Rele • $title")
             .setContentText(text)
             .setOngoing(true)
             .setOnlyAlertOnce(true)
