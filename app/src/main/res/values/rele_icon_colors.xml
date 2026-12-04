@@ -1,0 +1,9 @@
+<resources>
+    <color name="ic_launcher_default_preview">#3B2885</color>
+    <color name="ic_launcher_ocean_bg">#164A8C</color>
+    <color name="ic_launcher_sky_bg">#075E7B</color>
+    <color name="ic_launcher_rose_bg">#9C2458</color>
+    <color name="ic_launcher_cherry_bg">#922A3B</color>
+    <color name="ic_launcher_olive_bg">#526224</color>
+    <color name="ic_launcher_amber_bg">#815506</color>
+</resources>
