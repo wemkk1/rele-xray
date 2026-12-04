@@ -17,7 +17,7 @@ object SettingsTransfer {
         "blur_mode" to AppBlurMode.entries.map { it.name },
         "app_language" to AppLanguage.entries.map { it.code }
     )
-    private val booleans = setOf("tun_enabled", "bypass_ru_traffic", "bypass_cn_traffic", "block_ads")
+    private val booleans = setOf("tun_enabled", "bypass_ru_traffic", "bypass_cn_traffic", "block_ads", "home_show_ip", "home_show_time", "home_show_ping")
     private val numbers = mapOf("ping_timeout_ms" to 500..15000, "blur_percent" to 0..100)
 
     fun export(prefs: Preferences): String {
@@ -32,6 +32,9 @@ object SettingsTransfer {
             "blur_mode" to JsonPrimitive("GLASS"),
             "app_language" to JsonPrimitive("ru"),
             "tun_enabled" to JsonPrimitive(true),
+            "home_show_ip" to JsonPrimitive(true),
+            "home_show_time" to JsonPrimitive(true),
+            "home_show_ping" to JsonPrimitive(true),
             "bypass_ru_traffic" to JsonPrimitive(false),
             "bypass_cn_traffic" to JsonPrimitive(false),
             "block_ads" to JsonPrimitive(false),

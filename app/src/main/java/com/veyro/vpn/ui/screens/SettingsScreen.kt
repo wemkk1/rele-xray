@@ -69,6 +69,8 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
@@ -281,6 +283,7 @@ fun SettingsScreen(
 
             SettingsPage.THEME -> ThemeSettingsPage(
                 themeMode = uiState.settings.themeMode,
+                settings = uiState.settings,
                 accentColor = uiState.settings.accentColor,
                 fontStyle = uiState.settings.fontStyle,
                 blurMode = uiState.settings.blurMode,
@@ -424,13 +427,6 @@ private fun SettingsRootPage(
             onClick = { onNavigate(SettingsPage.APP_ICON) }
         )
 
-        SettingsMenuRow(
-            icon = Icons.Rounded.Smartphone,
-            title = "Перенос настроек",
-            subtitle = "Сохранить или принять настройки",
-            shape = RoundedCornerShape(6.dp),
-            onClick = { onNavigate(SettingsPage.TRANSFER) }
-        )
 
         SettingsMenuRow(
             icon = Icons.Rounded.Language,
@@ -604,6 +600,7 @@ private fun SubpageScaffold(
 
 @Composable
 private fun ThemeSettingsPage(
+    settings: com.veyro.vpn.domain.model.AppSettings,
     themeMode: AppThemeMode,
     accentColor: AppAccentColor,
     fontStyle: AppFontStyle,
@@ -621,7 +618,8 @@ private fun ThemeSettingsPage(
         Triple(AppThemeMode.SYSTEM, strings.themeSystem, Icons.Rounded.AutoAwesome),
         Triple(AppThemeMode.LIGHT, strings.themeLight, Icons.Rounded.WbSunny),
         Triple(AppThemeMode.DARK, strings.themeDark, Icons.Rounded.DarkMode),
-        Triple(AppThemeMode.AMOLED, strings.themeAmoled, Icons.Rounded.Contrast)
+        Triple(AppThemeMode.AMOLED, strings.themeAmoled, Icons.Rounded.Contrast),
+        Triple(AppThemeMode.TERMINAL, strings.themeTerminal, Icons.Rounded.Terminal)
     )
     val blurTiles = listOf(
         Triple(AppBlurMode.OFF, strings.blurOff, Icons.Rounded.BlurOff),
@@ -667,7 +665,7 @@ private fun ThemeSettingsPage(
                             )
                         }
                         Spacer(Modifier.width(12.dp))
-                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Row(modifier = Modifier.widthIn(max = 220.dp).horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                             modeTiles.forEach { (mode, _, icon) ->
                                 val selected = themeMode == mode
                                 val shape = remember(selected, mode) {
@@ -706,13 +704,6 @@ private fun ThemeSettingsPage(
                 }
             }
 
-            val terminal = themeMode == AppThemeMode.TERMINAL
-            androidx.compose.material3.FilterChip(
-                selected = terminal,
-                onClick = { onSetThemeMode(if (terminal) AppThemeMode.SYSTEM else AppThemeMode.TERMINAL) },
-                label = { Text(strings.themeTerminal, fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace) },
-                leadingIcon = { Text(">_", fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace) }
-            )
 
             // Accent Color Swatches Row
             Surface(
@@ -728,7 +719,7 @@ private fun ThemeSettingsPage(
                     )
                     Spacer(Modifier.height(10.dp))
                     Row(
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
                         horizontalArrangement = Arrangement.spacedBy(10.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
@@ -778,6 +769,9 @@ private fun ThemeSettingsPage(
             }
 
             Spacer(Modifier.height(10.dp))
+
+            HomeVisibilitySettings(settings)
+            LauncherIconSettings(settings.language == com.veyro.vpn.domain.model.AppLanguage.RU)
 
             // Font Picker Card (Google Sans / San Francisco / System)
             Surface(
@@ -2268,6 +2262,7 @@ private fun AboutSettingsPage(
     }
 
     SubpageScaffold(title = strings.aboutSectionTitle, onBack = onBack) {
+        com.veyro.vpn.ui.components.SettingsTransferCard()
         Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
             AboutGroupedCard(
                 title = strings.appVersionLabel,

@@ -193,6 +193,7 @@ fun HomeScreen(
         // Connection status
         VeyroHeroStatusCard(
             status = uiState.vpnStatus,
+            settings = uiState.settings,
             hasServer = hasServer,
             connectedSinceMs = uiState.trafficStats.connectedSinceMs,
             nowMs = nowMs,
@@ -280,6 +281,7 @@ fun HomeScreen(
 
 @Composable
 private fun VeyroHeroStatusCard(
+    settings: com.veyro.vpn.domain.model.AppSettings,
     status: VpnStatus,
     hasServer: Boolean,
     connectedSinceMs: Long,
@@ -326,11 +328,14 @@ private fun VeyroHeroStatusCard(
     LaunchedEffect(status) {
         spinAnim.snapTo(0f)
         if (status == VpnStatus.CONNECTED) {
-            spinAnim.animateTo(360f, tween(420))
+            while (true) {
+                spinAnim.animateTo(360f, tween(12000, easing = LinearEasing))
+                spinAnim.snapTo(0f)
+            }
         }
     }
     val spinAngle = spinAnim.value
-    val idleRotation = if (status == VpnStatus.DISCONNECTED && hasServer) {
+    val idleRotation = if (status == VpnStatus.CONNECTED && hasServer) {
         androidx.compose.animation.core.rememberInfiniteTransition(label = "idlePower")
             .animateFloat(
                 initialValue = 0f,
@@ -442,23 +447,23 @@ private fun VeyroHeroStatusCard(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                AnimatedVisibility(status == VpnStatus.CONNECTED && connectedSinceMs > 0L,
+                AnimatedVisibility(settings.homeShowTime && status == VpnStatus.CONNECTED && connectedSinceMs > 0L,
                     enter = fadeIn(), exit = fadeOut()) {
                     val elapsed = (nowMs - connectedSinceMs).coerceAtLeast(0L)
                     MetaBadge(text = TrafficFormatter.formatDuration(elapsed))
                 }
                 AnimatedVisibility(
-                    !externalIp.isNullOrBlank(),
+                    settings.homeShowIp && !externalIp.isNullOrBlank(),
                     modifier = Modifier.weight(1f, fill = false),
                     enter = fadeIn(), exit = fadeOut()
                 ) {
                     MetaBadge(text = externalIp.orEmpty())
                 }
-                if (status == VpnStatus.CONNECTED) {
+                if (settings.homeShowPing && status == VpnStatus.CONNECTED) {
                     val pingText = when {
                         tunnelPingMs == null -> "GET"
                         tunnelPingMs == 0L -> "GET …"
-                        tunnelPingMs < 0L -> "GET —"
+                        tunnelPingMs < 0L -> if (russian) "нет пинга" else "no ping"
                         russian -> "GET $tunnelPingMs мс"
                         else -> "GET $tunnelPingMs ms"
                     }

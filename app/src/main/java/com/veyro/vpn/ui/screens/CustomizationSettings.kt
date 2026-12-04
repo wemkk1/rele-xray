@@ -6,6 +6,13 @@ import android.content.pm.PackageManager
 import android.os.Build
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.border
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.selected
+import kotlinx.coroutines.launch
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
@@ -66,26 +73,53 @@ internal fun LauncherIconSettings(russian: Boolean) {
     var iconError by remember { mutableStateOf(false) }
 
     Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-        LauncherIcon.entries.forEach { icon ->
-            CustomizationRow(true, {
+        LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp), contentPadding = PaddingValues(8.dp)) {
+          items(LauncherIcon.entries.toList(), key = { it.alias }) { icon ->
+            Box(Modifier.size(64.dp).clip(RoundedCornerShape(16.dp))
+                .border(if (icon == selected) 3.dp else 0.dp, MaterialTheme.colorScheme.primary, RoundedCornerShape(16.dp))
+                .semantics { contentDescription = if (russian) icon.ru else icon.en; this.selected = icon == selected }
+                .clickable {
                 if (icon != selected) {
                     iconError = runCatching { selectIcon(context, icon) }.isFailure
                     if (!iconError) selected = icon
                 }
-            }) {
+            }, contentAlignment = Alignment.Center) {
                 Icon(
                     painterResource(R.drawable.ic_launcher_rele_r), contentDescription = null,
                     modifier = Modifier.size(48.dp).clip(RoundedCornerShape(14.dp)).background(colorResource(icon.background)),
                     tint = Color.Unspecified
                 )
-                Text(if (russian) icon.ru else icon.en, Modifier.weight(1f))
-                RadioButton(selected = icon == selected, onClick = null)
             }
+          }
         }
         if (iconError) Text(
             if (russian) "Не удалось сменить иконку" else "Could not change the app icon",
             color = MaterialTheme.colorScheme.error
         )
+    }
+}
+
+@Composable
+internal fun HomeVisibilitySettings(settings: com.veyro.vpn.domain.model.AppSettings) {
+    val context = LocalContext.current
+    val prefs = remember(context) { (context.applicationContext as com.veyro.vpn.VeyroApplication).preferencesManager }
+    val scope = rememberCoroutineScope()
+    val russian = settings.language == com.veyro.vpn.domain.model.AppLanguage.RU
+    Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+        Text(if (russian) "Главная" else "Home", style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(12.dp))
+        listOf(
+            Triple("ip", if (russian) "Показывать IP" else "Show IP", settings.homeShowIp),
+            Triple("time", if (russian) "Время подключения" else "Connection time", settings.homeShowTime),
+            Triple("ping", if (russian) "GET-пинг" else "GET ping", settings.homeShowPing)
+        ).forEach { (key, label, checked) ->
+            fun update(value: Boolean) { scope.launch {
+                prefs.setHomeVisibility(key, value)
+            } }
+            CustomizationRow(true, { update(!checked) }) {
+                Text(label, Modifier.weight(1f))
+                Switch(checked = checked, onCheckedChange = { update(it) })
+            }
+        }
     }
 }
 

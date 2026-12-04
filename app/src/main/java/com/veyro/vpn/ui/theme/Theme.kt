@@ -313,7 +313,27 @@ fun VeyroTheme(
 
     val context = LocalContext.current
     val baseScheme = when {
-        themeMode == AppThemeMode.TERMINAL -> TerminalColorScheme
+        themeMode == AppThemeMode.TERMINAL -> {
+            val ink = if (accentColor == AppAccentColor.DYNAMIC) Color(0xFF75F9A2) else Color(accentColor.swatchHex)
+            fun shade(amount: Float) = androidx.compose.ui.graphics.lerp(Color.Black, ink, amount)
+            TerminalColorScheme.copy(
+                primary = ink, onPrimary = shade(0.10f),
+                primaryContainer = shade(0.24f), onPrimaryContainer = androidx.compose.ui.graphics.lerp(ink, Color.White, 0.65f),
+                secondary = androidx.compose.ui.graphics.lerp(ink, Color.White, 0.35f),
+                onSecondary = shade(0.10f), secondaryContainer = shade(0.20f),
+                onSecondaryContainer = androidx.compose.ui.graphics.lerp(ink, Color.White, 0.65f),
+                tertiary = ink, onTertiary = shade(0.10f), tertiaryContainer = shade(0.24f),
+                onTertiaryContainer = androidx.compose.ui.graphics.lerp(ink, Color.White, 0.65f),
+                background = shade(0.035f), surface = shade(0.06f),
+                onBackground = androidx.compose.ui.graphics.lerp(ink, Color.White, 0.65f),
+                onSurface = androidx.compose.ui.graphics.lerp(ink, Color.White, 0.65f),
+                onSurfaceVariant = androidx.compose.ui.graphics.lerp(ink, Color.White, 0.45f),
+                surfaceVariant = shade(0.16f), outline = shade(0.65f), outlineVariant = shade(0.27f),
+                surfaceDim = shade(0.035f), surfaceBright = shade(0.22f),
+                surfaceContainerLowest = shade(0.035f), surfaceContainerLow = shade(0.09f),
+                surfaceContainer = shade(0.12f), surfaceContainerHigh = shade(0.16f), surfaceContainerHighest = shade(0.21f)
+            )
+        }
         accentColor == AppAccentColor.DYNAMIC && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S -> {
             if (useDark) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
         }

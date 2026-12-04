@@ -197,6 +197,9 @@ class PreferencesManager(private val context: Context) {
             pinnedServerIds = prefs[Keys.PINNED_SERVER_IDS] ?: emptySet(),
             language = AppLanguage.fromCode(prefs[Keys.APP_LANGUAGE]),
             themeMode = themeMode,
+            homeShowIp = prefs[booleanPreferencesKey("home_show_ip")] ?: true,
+            homeShowTime = prefs[booleanPreferencesKey("home_show_time")] ?: true,
+            homeShowPing = prefs[booleanPreferencesKey("home_show_ping")] ?: true,
             accentColor = accentColor,
             fontStyle = fontStyle,
             blurMode = blurMode,
@@ -470,6 +473,13 @@ class PreferencesManager(private val context: Context) {
 
     suspend fun setLanguage(language: AppLanguage) {
         context.dataStore.edit { it[Keys.APP_LANGUAGE] = language.code }
+    }
+
+    suspend fun setHomeVisibility(field: String, visible: Boolean) {
+        require(field in setOf("ip", "time", "ping"))
+        context.dataStore.edit {
+            it[booleanPreferencesKey("home_show_$field")] = visible
+        }
     }
 
     suspend fun setThemeMode(mode: AppThemeMode) {

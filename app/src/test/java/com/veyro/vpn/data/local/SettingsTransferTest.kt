@@ -5,6 +5,19 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class SettingsTransferTest {
+    @Test fun homeVisibilitySurvivesTransfer() {
+        val source = mutablePreferencesOf(
+            booleanPreferencesKey("home_show_ip") to false,
+            booleanPreferencesKey("home_show_time") to true,
+            booleanPreferencesKey("home_show_ping") to false
+        )
+        val target = mutablePreferencesOf()
+        SettingsTransfer.apply(target, SettingsTransfer.validate(SettingsTransfer.export(source)))
+        assertEquals(false, target[booleanPreferencesKey("home_show_ip")])
+        assertEquals(true, target[booleanPreferencesKey("home_show_time")])
+        assertEquals(false, target[booleanPreferencesKey("home_show_ping")])
+    }
+
     @Test fun defaultSettingsCanBeTransferredOnFreshInstall() {
         val target = mutablePreferencesOf()
         SettingsTransfer.apply(target, SettingsTransfer.validate(SettingsTransfer.export(emptyPreferences())))
