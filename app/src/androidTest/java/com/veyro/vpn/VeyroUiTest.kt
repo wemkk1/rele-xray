@@ -46,7 +46,7 @@ class VeyroUiTest {
             externalIp = "203.0.113.42",
             availableUpdate = AppUpdateInfo(
                 version = "0.11.4",
-                releaseUrl = "https://github.com/wemkk1/veyro-xray/releases/tag/v0.11.4"
+                releaseUrl = "https://github.com/wemkk1/rele-xray/releases/tag/v0.11.4"
             ),
             settings = AppSettings(language = AppLanguage.RU)
         )
@@ -70,7 +70,7 @@ class VeyroUiTest {
         composeRule.onNodeWithText("Veyro").assertIsDisplayed()
         composeRule.onNodeWithText("203.0.113.42").assertIsDisplayed()
         composeRule.onNodeWithText("Обновить").assertIsDisplayed().performClick()
-        assertEquals("https://github.com/wemkk1/veyro-xray/releases/tag/v0.11.4", openedUrl)
+        assertEquals("https://github.com/wemkk1/rele-xray/releases/tag/v0.11.4", openedUrl)
     }
 
     @Test

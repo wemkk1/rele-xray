@@ -198,7 +198,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     fun checkForUpdatesManual() {
         viewModelScope.launch(Dispatchers.IO) {
             val info = runCatching {
-                val url = java.net.URL("https://api.github.com/repos/wemkk1/veyro-xray/releases/latest")
+                val url = java.net.URL("https://api.github.com/repos/wemkk1/rele-xray/releases/latest")
                 val conn = (url.openConnection() as javax.net.ssl.HttpsURLConnection).apply {
                     connectTimeout = 5000
                     readTimeout = 5000
@@ -210,7 +210,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 val tag = root.optString("tag_name", "").trim().removePrefix("v").removePrefix("V")
                 val htmlUrl = root.optString("html_url", "").trim()
                 if (tag.isNotEmpty() &&
-                    htmlUrl.startsWith("https://github.com/wemkk1/veyro-xray/releases/") &&
+                    htmlUrl.startsWith("https://github.com/wemkk1/rele-xray/releases/") &&
                     compareVersions(tag, com.veyro.vpn.BuildConfig.VERSION_NAME) > 0
                 ) {
                     AppUpdateInfo(version = tag, releaseUrl = htmlUrl)
@@ -238,7 +238,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private fun checkForAppUpdate() {
         viewModelScope.launch(Dispatchers.IO) {
             val info = runCatching {
-                val url = java.net.URL("https://api.github.com/repos/wemkk1/veyro-xray/releases/latest")
+                val url = java.net.URL("https://api.github.com/repos/wemkk1/rele-xray/releases/latest")
                 val conn = (url.openConnection() as javax.net.ssl.HttpsURLConnection).apply {
                     connectTimeout = 5000
                     readTimeout = 5000
@@ -250,7 +250,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 val tag = root.optString("tag_name", "").trim().removePrefix("v").removePrefix("V")
                 val htmlUrl = root.optString("html_url", "").trim()
                 if (tag.isNotEmpty() &&
-                    htmlUrl.startsWith("https://github.com/wemkk1/veyro-xray/releases/") &&
+                    htmlUrl.startsWith("https://github.com/wemkk1/rele-xray/releases/") &&
                     compareVersions(tag, com.veyro.vpn.BuildConfig.VERSION_NAME) > 0
                 ) {
                     AppUpdateInfo(version = tag, releaseUrl = htmlUrl)

@@ -276,7 +276,7 @@ class MainActivity : ComponentActivity() {
 
                 val openExternalUrl = { rawUrl: String ->
                     val trimmed = rawUrl.trim()
-                    if (trimmed.startsWith("https://github.com/wemkk1/veyro-xray/releases/")) {
+                    if (trimmed.startsWith("https://github.com/wemkk1/rele-xray/releases/")) {
                         downloadUpdate()
                     } else if (trimmed.length <= 2048 && !trimmed.any { it.isISOControl() || it.isWhitespace() }) {
                         val parsed = runCatching { Uri.parse(trimmed) }.getOrNull()

@@ -10,7 +10,7 @@ import javax.net.ssl.HttpsURLConnection
 import org.json.JSONObject
 
 internal object AppUpdater {
-    private const val REPO = "https://github.com/wemkk1/veyro-xray/releases/download/"
+    private const val REPO = "https://github.com/wemkk1/rele-xray/releases/download/"
     private const val MAX_BYTES = 160L * 1024 * 1024
 
     private fun connect(raw: String): HttpsURLConnection {
@@ -41,7 +41,7 @@ internal object AppUpdater {
     }
 
     fun download(context: Context, onProgress: (Int) -> Unit): File {
-        val metadata = connect("https://api.github.com/repos/wemkk1/veyro-xray/releases/latest")
+        val metadata = connect("https://api.github.com/repos/wemkk1/rele-xray/releases/latest")
         val root = try {
             val text = metadata.inputStream.use { it.readImportText(2 * 1024 * 1024) }
             JSONObject(text)
@@ -49,7 +49,8 @@ internal object AppUpdater {
         require(!root.optBoolean("draft") && !root.optBoolean("prerelease"))
         val tag = root.getString("tag_name")
         require(Regex("v[0-9]+(?:[.][0-9]+){2,3}").matches(tag)) { "Invalid release tag" }
-        val assetName = "veyro-$tag-universal.apk"
+        val variant = if (BuildConfig.DEBUG) "-debug" else ""
+        val assetName = "rele-$tag-universal$variant.apk"
         val assets = root.getJSONArray("assets")
         val asset = (0 until assets.length()).map { assets.getJSONObject(it) }.single {
             it.getString("name") == assetName

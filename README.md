@@ -1,5 +1,8 @@
 # Rele
 
+[GitHub releases](https://github.com/wemkk1/rele-xray/releases) include signed release APKs
+and debug APKs for arm64-v8a, armeabi-v7a, and universal devices.
+
 Modern Android VPN client powered by **Xray-core** (`libXray`) and a custom **Rust TUN bridge** (`netstack-smoltcp` + `tun2`) with a **Material 3 Expressive** UI.
 
 ## Features

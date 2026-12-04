@@ -182,6 +182,7 @@ private enum class SettingsPage {
     ROOT,
     TRANSFER,
     THEME,
+    CUSTOMIZATION,
     LANGUAGE,
     STATS,
     PING,
@@ -269,6 +270,14 @@ fun SettingsScreen(
                 uiState = uiState,
                 onNavigate = { currentPage = it }
             )
+
+            SettingsPage.CUSTOMIZATION -> {
+                val russian = uiState.settings.language == com.veyro.vpn.domain.model.AppLanguage.RU
+                SubpageScaffold(
+                    if (russian) "Кастомизация" else "Customization",
+                    { currentPage = SettingsPage.ROOT }
+                ) { CustomizationSettings(russian) }
+            }
 
             SettingsPage.THEME -> ThemeSettingsPage(
                 themeMode = uiState.settings.themeMode,
@@ -403,6 +412,15 @@ private fun SettingsRootPage(
             subtitle = "$themeLabel · $fontLabel",
             shape = RoundedCornerShape(topStart = 26.dp, topEnd = 26.dp, bottomStart = 6.dp, bottomEnd = 6.dp),
             onClick = { onNavigate(SettingsPage.THEME) }
+        )
+
+        val russian = settings.language == com.veyro.vpn.domain.model.AppLanguage.RU
+        SettingsMenuRow(
+            icon = Icons.Rounded.Smartphone,
+            title = if (russian) "Кастомизация" else "Customization",
+            subtitle = if (russian) "Главная и иконка приложения" else "Home and app icon",
+            shape = RoundedCornerShape(16.dp),
+            onClick = { onNavigate(SettingsPage.CUSTOMIZATION) }
         )
 
         SettingsMenuRow(
@@ -2366,7 +2384,7 @@ private fun AboutSettingsPage(
                 }
             }
             Surface(
-                onClick = { onOpenUrl("https://github.com/wemkk1/veyro-xray") },
+                onClick = { onOpenUrl("https://github.com/wemkk1/rele-xray") },
                 shape = RoundedCornerShape(topStart = 6.dp, topEnd = 6.dp, bottomStart = 22.dp, bottomEnd = 22.dp),
                 color = MaterialTheme.colorScheme.surfaceContainerLow,
                 modifier = Modifier.fillMaxWidth()
@@ -2386,7 +2404,7 @@ private fun AboutSettingsPage(
                         )
                         Spacer(Modifier.height(3.dp))
                         Text(
-                            text = "github.com/wemkk1/veyro-xray",
+                            text = "github.com/wemkk1/rele-xray",
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.primary,
                             fontWeight = FontWeight.Medium

@@ -119,6 +119,25 @@ fun HomeScreen(
         }
     }
 
+    val options = rememberHomeOptions()
+    val showServer = options.getValue(HomeOption.SERVER)
+    val serverFirst = options.getValue(HomeOption.SERVER_FIRST)
+    val serverCard: @Composable () -> Unit = {
+        AnimatedContent(
+            targetState = uiState.selectedServer,
+            contentKey = { it?.id },
+            transitionSpec = { fadeIn(tween(160)) togetherWith fadeOut(tween(100)) },
+            label = "selectedServer"
+        ) { server ->
+            SelectedServerCard(
+                server = server,
+                subscriptionName = uiState.subscriptions.firstOrNull { it.id == server?.subscriptionId }?.name,
+                isTunnelActive = uiState.vpnStatus != VpnStatus.DISCONNECTED,
+                onClick = onNavigateToServers
+            )
+        }
+    }
+
     Column(
         modifier = modifier
             .fillMaxSize()
@@ -174,16 +193,22 @@ fun HomeScreen(
         Spacer(Modifier.weight(1f))
         Spacer(modifier = Modifier.height(12.dp))
 
-        // Distinct Hero Status Card
+        if (showServer && serverFirst) {
+            serverCard()
+            Spacer(Modifier.height(12.dp))
+        }
+
+        // Connection status
         VeyroHeroStatusCard(
             status = uiState.vpnStatus,
             hasServer = hasServer,
-            connectedSinceMs = uiState.trafficStats.connectedSinceMs,
+            connectedSinceMs = uiState.trafficStats.connectedSinceMs.takeIf { options.getValue(HomeOption.TIME) } ?: 0L,
             nowMs = nowMs,
             downloadSpeedBps = uiState.trafficStats.downloadSpeedBytesPerSec,
             uploadSpeedBps = uiState.trafficStats.uploadSpeedBytesPerSec,
             selectedServer = uiState.selectedServer,
-            externalIp = uiState.externalIp,
+            externalIp = uiState.externalIp.takeIf { options.getValue(HomeOption.IP) },
+            showPing = options.getValue(HomeOption.PING),
             tunnelPingMs = uiState.tunnelPingMs,
             onPingTunnel = onPingTunnel,
             availableUpdate = uiState.availableUpdate,
@@ -248,19 +273,7 @@ fun HomeScreen(
         }
 
         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            AnimatedContent(
-                targetState = uiState.selectedServer,
-                contentKey = { it?.id },
-                transitionSpec = { fadeIn(tween(160)) togetherWith fadeOut(tween(100)) },
-                label = "selectedServer"
-            ) { server ->
-                SelectedServerCard(
-                    server = server,
-                    subscriptionName = uiState.subscriptions.firstOrNull { it.id == server?.subscriptionId }?.name,
-                    isTunnelActive = uiState.vpnStatus != VpnStatus.DISCONNECTED,
-                    onClick = onNavigateToServers
-                )
-            }
+            if (showServer && !serverFirst) serverCard()
 
             BottomConnectPill(
                 status = uiState.vpnStatus,
@@ -284,6 +297,7 @@ private fun VeyroHeroStatusCard(
     uploadSpeedBps: Long,
     selectedServer: ServerConfig?,
     externalIp: String?,
+    showPing: Boolean,
     tunnelPingMs: Long?,
     onPingTunnel: () -> Unit,
     availableUpdate: com.veyro.vpn.ui.AppUpdateInfo?,
@@ -450,7 +464,7 @@ private fun VeyroHeroStatusCard(
                 ) {
                     MetaBadge(text = externalIp.orEmpty())
                 }
-                if (status == VpnStatus.CONNECTED) {
+                if (showPing && status == VpnStatus.CONNECTED) {
                     val pingText = when {
                         tunnelPingMs == null -> "GET"
                         tunnelPingMs == 0L -> "GET …"
