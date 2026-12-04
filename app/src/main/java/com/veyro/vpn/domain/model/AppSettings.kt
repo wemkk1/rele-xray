@@ -25,7 +25,10 @@ enum class AppThemeMode {
     LIGHT,
     DARK,
     AMOLED,
-    TERMINAL
+    TERMINAL,
+    TERMINAL_OLED;
+
+    val isTerminal: Boolean get() = this == TERMINAL || this == TERMINAL_OLED
 }
 
 enum class AppAccentColor(val swatchHex: Long) {

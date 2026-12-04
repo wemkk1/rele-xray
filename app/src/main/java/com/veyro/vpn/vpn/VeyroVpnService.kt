@@ -298,7 +298,7 @@ class VeyroVpnService : VpnService() {
 
             startStatsPolling(server, settings.tunEnabled, strings.disconnectAction)
         } catch (e: Exception) {
-            Log.e(TAG, "Failed to start Xray VPN", e)
+            Log.e(TAG, "Failed to start Xray VPN: ${e.javaClass.simpleName}")
             stopTunnelOnly()
             VpnStateHolder.setDisconnected(e.message ?: "Xray start error")
             updateWidgetSafe()

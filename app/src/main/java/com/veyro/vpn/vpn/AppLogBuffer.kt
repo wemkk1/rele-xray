@@ -16,9 +16,22 @@ object AppLogBuffer {
     private val _logs = MutableStateFlow<List<String>>(emptyList())
     val logs: StateFlow<List<String>> = _logs.asStateFlow()
 
+    private val proxyLink = Regex("(?i)(?:vless|vmess|trojan|ss|hysteria2|hy2)://[^\\s]+")
+    private val uuid = Regex("(?i)\\b[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}\\b")
+    private val credential = Regex("(?i)([\\\"']?(?:uuid|password|private[_-]?key|token|authorization|hwid)[\\\"']?\\s*[:=]\\s*)(?:\\\"[^\\\"]*\\\"|'[^']*'|[^\\s,}]+)")
+    private val url = Regex("https?://[^\\s]+", RegexOption.IGNORE_CASE)
+
+    internal fun redact(value: String): String {
+        var clean = value.take(8192).replace(proxyLink, "[proxy redacted]")
+        clean = clean.replace(uuid, "[uuid redacted]")
+        clean = credential.replace(clean) { it.groupValues[1] + "[redacted]" }
+        clean = clean.replace(url, "[url redacted]")
+        return clean.filter { !it.isISOControl() }.take(2048)
+    }
+
     fun log(tag: String, message: String) {
-        val line = "${timeFormat.format(Date())} [$tag] $message"
         synchronized(lock) {
+            val line = "${timeFormat.format(Date())} [${redact(tag)}] ${redact(message)}"
             if (buffer.size >= MAX_LINES) buffer.removeFirst()
             buffer.addLast(line)
             _logs.value = buffer.toList()

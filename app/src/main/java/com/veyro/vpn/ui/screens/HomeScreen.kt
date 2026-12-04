@@ -335,17 +335,6 @@ private fun VeyroHeroStatusCard(
         }
     }
     val spinAngle = spinAnim.value
-    val idleRotation = if (status == VpnStatus.CONNECTED && hasServer) {
-        androidx.compose.animation.core.rememberInfiniteTransition(label = "idlePower")
-            .animateFloat(
-                initialValue = 0f,
-                targetValue = 360f,
-                animationSpec = androidx.compose.animation.core.infiniteRepeatable(
-                    tween(12000, easing = androidx.compose.animation.core.LinearEasing)
-                ),
-                label = "idlePowerRotation"
-            )
-    } else null
 
     Surface(
         shape = RoundedCornerShape(28.dp),
@@ -433,9 +422,7 @@ private fun VeyroHeroStatusCard(
                         } else {
                             MaterialTheme.colorScheme.onSurfaceVariant
                         },
-                        modifier = Modifier.size(21.dp).graphicsLayer {
-                            rotationZ = idleRotation?.value ?: 0f
-                        }
+                        modifier = Modifier.size(21.dp)
                     )
                 }
             }

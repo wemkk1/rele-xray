@@ -387,7 +387,7 @@ private fun SettingsRootPage(
         AppThemeMode.LIGHT -> strings.themeLight
         AppThemeMode.DARK -> strings.themeDark
         AppThemeMode.AMOLED -> strings.themeAmoled
-        AppThemeMode.TERMINAL -> strings.themeTerminal
+        AppThemeMode.TERMINAL, AppThemeMode.TERMINAL_OLED -> strings.themeTerminal
     }
 
     val fontLabel = when (settings.fontStyle) {
@@ -419,13 +419,6 @@ private fun SettingsRootPage(
         )
 
         val russian = settings.language == com.veyro.vpn.domain.model.AppLanguage.RU
-        SettingsMenuRow(
-            icon = Icons.Rounded.Smartphone,
-            title = if (russian) "Иконка приложения" else "App icon",
-            subtitle = if (russian) "Цвет значка Rele" else "Rele icon color",
-            shape = RoundedCornerShape(16.dp),
-            onClick = { onNavigate(SettingsPage.APP_ICON) }
-        )
 
 
         SettingsMenuRow(
@@ -642,12 +635,8 @@ private fun ThemeSettingsPage(
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Column(modifier = Modifier.padding(16.dp)) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Column(modifier = Modifier.weight(1f)) {
+                    Column(modifier = Modifier.fillMaxWidth()) {
+                        Column {
                             Text(
                                 text = strings.themeSectionTitle,
                                 style = MaterialTheme.typography.titleMedium,
@@ -656,7 +645,7 @@ private fun ThemeSettingsPage(
                                 overflow = TextOverflow.Ellipsis
                             )
                             Text(
-                                text = if (themeMode == AppThemeMode.TERMINAL) strings.themeTerminal
+                                text = if (themeMode.isTerminal) strings.themeTerminal
                                 else modeTiles.firstOrNull { it.first == themeMode }?.second.orEmpty(),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -665,9 +654,9 @@ private fun ThemeSettingsPage(
                             )
                         }
                         Spacer(Modifier.width(12.dp))
-                        Row(modifier = Modifier.widthIn(max = 220.dp).horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Row(modifier = Modifier.fillMaxWidth().padding(top = 12.dp).horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                             modeTiles.forEach { (mode, _, icon) ->
-                                val selected = themeMode == mode
+                                val selected = themeMode == mode || (mode == AppThemeMode.TERMINAL && themeMode.isTerminal)
                                 val shape = remember(selected, mode) {
                                     when {
                                         selected && mode == AppThemeMode.SYSTEM -> ScallopedCookieShape(9, 0.055f)
@@ -770,9 +759,16 @@ private fun ThemeSettingsPage(
 
             Spacer(Modifier.height(10.dp))
 
-            HomeVisibilitySettings(settings)
-            LauncherIconSettings(settings.language == com.veyro.vpn.domain.model.AppLanguage.RU)
 
+            if (themeMode.isTerminal) {
+                Surface(shape = RoundedCornerShape(22.dp), color = MaterialTheme.colorScheme.surfaceContainerLow) {
+                    Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Text("OLED", Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
+                        Switch(checked = themeMode == AppThemeMode.TERMINAL_OLED,
+                            onCheckedChange = { onSetThemeMode(if (it) AppThemeMode.TERMINAL_OLED else AppThemeMode.TERMINAL) })
+                    }
+                }
+            }
             // Font Picker Card (Google Sans / San Francisco / System)
             Surface(
                 shape = RoundedCornerShape(22.dp),
@@ -879,6 +875,16 @@ private fun ThemeSettingsPage(
                     }
                 }
             }
+            Spacer(Modifier.height(10.dp))
+            Surface(shape = RoundedCornerShape(22.dp), color = MaterialTheme.colorScheme.surfaceContainerLow) {
+                Column(Modifier.padding(12.dp)) {
+                    Text(if (settings.language == AppLanguage.RU) "Иконка приложения" else "App icon",
+                        style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(4.dp))
+                    LauncherIconSettings(settings.language == AppLanguage.RU)
+                }
+            }
+            Spacer(Modifier.height(10.dp))
+            HomeVisibilitySettings(settings)
         }
     }
 }

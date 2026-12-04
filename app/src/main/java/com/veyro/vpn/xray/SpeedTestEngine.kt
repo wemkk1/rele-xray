@@ -1,4 +1,5 @@
 package com.veyro.vpn.xray
+import com.veyro.vpn.util.readImportText
 
 import android.content.Context
 import android.net.ConnectivityManager
@@ -355,7 +356,7 @@ object SpeedTestEngine {
                 .build()
             client.newCall(req).execute().use { resp ->
                 if (resp.isSuccessful) {
-                    val str = resp.body?.string()?.takeIf { it.length <= 64 * 1024 } ?: return@use
+                    val str = resp.body?.byteStream()?.use { it.readImportText(64 * 1024) } ?: return@use
                     val dto = json.decodeFromString<CloudflareMetaDto>(str)
                     val org = dto.asOrganization?.trim().orEmpty()
                     val ip = dto.clientIp?.trim()?.takeIf { it.isNotEmpty() }
@@ -373,7 +374,7 @@ object SpeedTestEngine {
                 .build()
             client.newCall(req).execute().use { resp ->
                 if (!resp.isSuccessful) return@use null
-                val str = resp.body?.string()?.takeIf { it.length <= 64 * 1024 } ?: return@use null
+                val str = resp.body?.byteStream()?.use { it.readImportText(64 * 1024) } ?: return@use null
                 val dto = json.decodeFromString<IpWhoIsDto>(str)
                 val name = dto.connection?.isp?.trim()?.ifEmpty { null }
                     ?: dto.connection?.org?.trim()?.ifEmpty { null }
@@ -455,8 +456,7 @@ object SpeedTestEngine {
             client.newCall(builder.build()).execute().use { resp ->
                 lastCode = resp.code
                 if (resp.isSuccessful) {
-                    val str = resp.body?.string() ?: throw IOException("Empty response")
-                    if (str.length > 512 * 1024) throw IOException("Response too large")
+                    val str = resp.body?.byteStream()?.use { it.readImportText(512 * 1024) } ?: throw IOException("Empty response")
                     bodyStr = str
                 } else if (resp.code != 403) {
                     throw IOException("HTTP ${resp.code}")

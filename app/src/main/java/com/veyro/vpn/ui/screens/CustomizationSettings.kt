@@ -6,7 +6,6 @@ import android.content.pm.PackageManager
 import android.os.Build
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.border
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.ui.semantics.semantics
@@ -20,6 +19,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.colorResource
@@ -76,7 +76,7 @@ internal fun LauncherIconSettings(russian: Boolean) {
         LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp), contentPadding = PaddingValues(8.dp)) {
           items(LauncherIcon.entries.toList(), key = { it.alias }) { icon ->
             Box(Modifier.size(64.dp).clip(RoundedCornerShape(16.dp))
-                .border(if (icon == selected) 3.dp else 0.dp, MaterialTheme.colorScheme.primary, RoundedCornerShape(16.dp))
+                .scale(if (icon == selected) 1f else 0.85f)
                 .semantics { contentDescription = if (russian) icon.ru else icon.en; this.selected = icon == selected }
                 .clickable {
                 if (icon != selected) {
@@ -105,7 +105,8 @@ internal fun HomeVisibilitySettings(settings: com.veyro.vpn.domain.model.AppSett
     val prefs = remember(context) { (context.applicationContext as com.veyro.vpn.VeyroApplication).preferencesManager }
     val scope = rememberCoroutineScope()
     val russian = settings.language == com.veyro.vpn.domain.model.AppLanguage.RU
-    Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+    Surface(shape = RoundedCornerShape(22.dp), color = MaterialTheme.colorScheme.surfaceContainerLow) {
+      Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
         Text(if (russian) "Главная" else "Home", style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(12.dp))
         listOf(
             Triple("ip", if (russian) "Показывать IP" else "Show IP", settings.homeShowIp),
@@ -120,6 +121,7 @@ internal fun HomeVisibilitySettings(settings: com.veyro.vpn.domain.model.AppSett
                 Switch(checked = checked, onCheckedChange = { update(it) })
             }
         }
+      }
     }
 }
 

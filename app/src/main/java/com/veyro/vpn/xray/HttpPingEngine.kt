@@ -221,7 +221,7 @@ object HttpPingEngine {
                         true
                     }.onFailure { e ->
                         if (BuildConfig.DEBUG) {
-                            Log.w(TAG, "Multi-probe runXray failed for ${servers.size} servers: ${e.message}")
+                            Log.w(TAG, "Multi-probe runXray failed for ${servers.size} servers: ${e.javaClass.simpleName}")
                         }
                     }.getOrDefault(false)
                 }
@@ -398,7 +398,7 @@ object HttpPingEngine {
             }
         }.onFailure { e ->
             if (BuildConfig.DEBUG) {
-                Log.w(TAG, "OkHttp ping failed: ${e.javaClass.simpleName}: ${e.message}")
+                Log.w(TAG, "OkHttp ping failed: ${e.javaClass.simpleName}")
             }
         }.getOrNull()
     }

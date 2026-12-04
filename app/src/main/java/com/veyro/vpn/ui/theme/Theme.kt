@@ -308,14 +308,15 @@ fun VeyroTheme(
     val useDark = when (themeMode) {
         AppThemeMode.SYSTEM -> systemDark
         AppThemeMode.LIGHT -> false
-        AppThemeMode.DARK, AppThemeMode.AMOLED, AppThemeMode.TERMINAL -> true
+        AppThemeMode.DARK, AppThemeMode.AMOLED, AppThemeMode.TERMINAL, AppThemeMode.TERMINAL_OLED -> true
     }
 
     val context = LocalContext.current
     val baseScheme = when {
-        themeMode == AppThemeMode.TERMINAL -> {
+        themeMode.isTerminal -> {
             val ink = if (accentColor == AppAccentColor.DYNAMIC) Color(0xFF75F9A2) else Color(accentColor.swatchHex)
-            fun shade(amount: Float) = androidx.compose.ui.graphics.lerp(Color.Black, ink, amount)
+            val base = if (themeMode == AppThemeMode.TERMINAL_OLED) Color.Black else Color(0xFF17191D)
+            fun shade(amount: Float) = androidx.compose.ui.graphics.lerp(base, ink, amount)
             TerminalColorScheme.copy(
                 primary = ink, onPrimary = shade(0.10f),
                 primaryContainer = shade(0.24f), onPrimaryContainer = androidx.compose.ui.graphics.lerp(ink, Color.White, 0.65f),
@@ -324,13 +325,13 @@ fun VeyroTheme(
                 onSecondaryContainer = androidx.compose.ui.graphics.lerp(ink, Color.White, 0.65f),
                 tertiary = ink, onTertiary = shade(0.10f), tertiaryContainer = shade(0.24f),
                 onTertiaryContainer = androidx.compose.ui.graphics.lerp(ink, Color.White, 0.65f),
-                background = shade(0.035f), surface = shade(0.06f),
+                background = base, surface = base,
                 onBackground = androidx.compose.ui.graphics.lerp(ink, Color.White, 0.65f),
                 onSurface = androidx.compose.ui.graphics.lerp(ink, Color.White, 0.65f),
                 onSurfaceVariant = androidx.compose.ui.graphics.lerp(ink, Color.White, 0.45f),
                 surfaceVariant = shade(0.16f), outline = shade(0.65f), outlineVariant = shade(0.27f),
-                surfaceDim = shade(0.035f), surfaceBright = shade(0.22f),
-                surfaceContainerLowest = shade(0.035f), surfaceContainerLow = shade(0.09f),
+                surfaceDim = base, surfaceBright = shade(0.22f),
+                surfaceContainerLowest = base, surfaceContainerLow = shade(0.09f),
                 surfaceContainer = shade(0.12f), surfaceContainerHigh = shade(0.16f), surfaceContainerHighest = shade(0.21f)
             )
         }
@@ -359,7 +360,7 @@ fun VeyroTheme(
         else -> baseScheme
     }
 
-    val fontFamily = if (themeMode == AppThemeMode.TERMINAL) {
+    val fontFamily = if (themeMode.isTerminal) {
         FontFamily.Monospace
     } else {
         when (fontStyle) {
