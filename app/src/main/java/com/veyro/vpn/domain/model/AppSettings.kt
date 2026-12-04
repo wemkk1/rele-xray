@@ -24,7 +24,8 @@ enum class AppThemeMode {
     SYSTEM,
     LIGHT,
     DARK,
-    AMOLED
+    AMOLED,
+    TERMINAL
 }
 
 enum class AppAccentColor(val swatchHex: Long) {

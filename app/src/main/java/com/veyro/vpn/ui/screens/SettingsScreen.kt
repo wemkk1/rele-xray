@@ -182,7 +182,7 @@ private enum class SettingsPage {
     ROOT,
     TRANSFER,
     THEME,
-    CUSTOMIZATION,
+    APP_ICON,
     LANGUAGE,
     STATS,
     PING,
@@ -271,12 +271,12 @@ fun SettingsScreen(
                 onNavigate = { currentPage = it }
             )
 
-            SettingsPage.CUSTOMIZATION -> {
+            SettingsPage.APP_ICON -> {
                 val russian = uiState.settings.language == com.veyro.vpn.domain.model.AppLanguage.RU
                 SubpageScaffold(
-                    if (russian) "Кастомизация" else "Customization",
+                    if (russian) "Иконка приложения" else "App icon",
                     { currentPage = SettingsPage.ROOT }
-                ) { CustomizationSettings(russian) }
+                ) { LauncherIconSettings(russian) }
             }
 
             SettingsPage.THEME -> ThemeSettingsPage(
@@ -384,6 +384,7 @@ private fun SettingsRootPage(
         AppThemeMode.LIGHT -> strings.themeLight
         AppThemeMode.DARK -> strings.themeDark
         AppThemeMode.AMOLED -> strings.themeAmoled
+        AppThemeMode.TERMINAL -> strings.themeTerminal
     }
 
     val fontLabel = when (settings.fontStyle) {
@@ -417,10 +418,10 @@ private fun SettingsRootPage(
         val russian = settings.language == com.veyro.vpn.domain.model.AppLanguage.RU
         SettingsMenuRow(
             icon = Icons.Rounded.Smartphone,
-            title = if (russian) "Кастомизация" else "Customization",
-            subtitle = if (russian) "Главная и иконка приложения" else "Home and app icon",
+            title = if (russian) "Иконка приложения" else "App icon",
+            subtitle = if (russian) "Цвет значка Rele" else "Rele icon color",
             shape = RoundedCornerShape(16.dp),
-            onClick = { onNavigate(SettingsPage.CUSTOMIZATION) }
+            onClick = { onNavigate(SettingsPage.APP_ICON) }
         )
 
         SettingsMenuRow(
@@ -657,7 +658,8 @@ private fun ThemeSettingsPage(
                                 overflow = TextOverflow.Ellipsis
                             )
                             Text(
-                                text = modeTiles.firstOrNull { it.first == themeMode }?.second ?: "",
+                                text = if (themeMode == AppThemeMode.TERMINAL) strings.themeTerminal
+                                else modeTiles.firstOrNull { it.first == themeMode }?.second.orEmpty(),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 maxLines = 1,
@@ -703,6 +705,14 @@ private fun ThemeSettingsPage(
                     }
                 }
             }
+
+            val terminal = themeMode == AppThemeMode.TERMINAL
+            androidx.compose.material3.FilterChip(
+                selected = terminal,
+                onClick = { onSetThemeMode(if (terminal) AppThemeMode.SYSTEM else AppThemeMode.TERMINAL) },
+                label = { Text(strings.themeTerminal, fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace) },
+                leadingIcon = { Text(">_", fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace) }
+            )
 
             // Accent Color Swatches Row
             Surface(

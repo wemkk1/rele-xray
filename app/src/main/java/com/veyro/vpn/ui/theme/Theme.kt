@@ -242,12 +242,37 @@ private val SanFranciscoInterFamily = FontFamily(
     )
 )
 
-private fun typographyFor(fontStyle: AppFontStyle): Typography {
-    val family = when (fontStyle) {
-        AppFontStyle.GOOGLE -> GooglePlusJakartaFamily
-        AppFontStyle.SAN_FRANCISCO -> SanFranciscoInterFamily
-        AppFontStyle.SYSTEM -> FontFamily.Default
-    }
+private val TerminalColorScheme = darkColorScheme(
+    primary = Color(0xFF75F9A2),
+    onPrimary = Color(0xFF082616),
+    primaryContainer = Color(0xFF193D28),
+    onPrimaryContainer = Color(0xFFBCF9CE),
+    secondary = Color(0xFF9CDDB0),
+    onSecondary = Color(0xFF102D1A),
+    secondaryContainer = Color(0xFF1E3827),
+    onSecondaryContainer = Color(0xFFB4EBC4),
+    tertiary = Color(0xFFB7DD8D),
+    onTertiary = Color(0xFF203111),
+    tertiaryContainer = Color(0xFF283A1B),
+    onTertiaryContainer = Color(0xFFD4F5B1),
+    background = Color(0xFF070C09),
+    onBackground = Color(0xFFB6F4C9),
+    surface = Color(0xFF0C140F),
+    onSurface = Color(0xFFB6F4C9),
+    surfaceVariant = Color(0xFF1C2A21),
+    onSurfaceVariant = Color(0xFF9FC6A9),
+    outline = Color(0xFF6D9378),
+    outlineVariant = Color(0xFF344C3B),
+    surfaceDim = Color(0xFF070C09),
+    surfaceBright = Color(0xFF23362A),
+    surfaceContainerLowest = Color(0xFF070C09),
+    surfaceContainerLow = Color(0xFF101A14),
+    surfaceContainer = Color(0xFF15221A),
+    surfaceContainerHigh = Color(0xFF1A2A20),
+    surfaceContainerHighest = Color(0xFF22352A)
+)
+
+private fun typographyFor(family: FontFamily): Typography {
     val base = Typography()
     return Typography(
         displayLarge = base.displayLarge.copy(fontFamily = family),
@@ -283,11 +308,12 @@ fun VeyroTheme(
     val useDark = when (themeMode) {
         AppThemeMode.SYSTEM -> systemDark
         AppThemeMode.LIGHT -> false
-        AppThemeMode.DARK, AppThemeMode.AMOLED -> true
+        AppThemeMode.DARK, AppThemeMode.AMOLED, AppThemeMode.TERMINAL -> true
     }
 
     val context = LocalContext.current
     val baseScheme = when {
+        themeMode == AppThemeMode.TERMINAL -> TerminalColorScheme
         accentColor == AppAccentColor.DYNAMIC && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S -> {
             if (useDark) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
         }
@@ -313,7 +339,16 @@ fun VeyroTheme(
         else -> baseScheme
     }
 
-    val typography = remember(fontStyle) { typographyFor(fontStyle) }
+    val fontFamily = if (themeMode == AppThemeMode.TERMINAL) {
+        FontFamily.Monospace
+    } else {
+        when (fontStyle) {
+            AppFontStyle.GOOGLE -> GooglePlusJakartaFamily
+            AppFontStyle.SAN_FRANCISCO -> SanFranciscoInterFamily
+            AppFontStyle.SYSTEM -> FontFamily.Default
+        }
+    }
+    val typography = remember(fontFamily) { typographyFor(fontFamily) }
 
     val view = LocalView.current
     if (!view.isInEditMode) {
