@@ -69,8 +69,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
-import com.veyro.vpn.ui.theme.LocalLiquidGlass
-import com.veyro.vpn.ui.theme.glassRim
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -338,11 +336,10 @@ private fun VeyroHeroStatusCard(
     }
     val spinAngle = spinAnim.value
 
-    val cardShape = RoundedCornerShape(if (LocalLiquidGlass.current) 22.dp else 28.dp)
     Surface(
-        shape = cardShape,
+        shape = RoundedCornerShape(28.dp),
         color = cardBg,
-        modifier = Modifier.fillMaxWidth().glassRim(cardShape)
+        modifier = Modifier.fillMaxWidth()
     ) {
         Column(
             modifier = Modifier
@@ -511,13 +508,11 @@ private fun SelectedServerCard(
         server?.let { extractLeadingTwemoji(it.name) } ?: (null to strings.noServerSelected)
     }
 
-    val cardShape = if (LocalLiquidGlass.current) RoundedCornerShape(22.dp)
-        else RoundedCornerShape(topStart = 26.dp, topEnd = 26.dp, bottomStart = 8.dp, bottomEnd = 8.dp)
     Surface(
         onClick = onClick,
-        shape = cardShape,
+        shape = RoundedCornerShape(topStart = 26.dp, topEnd = 26.dp, bottomStart = 8.dp, bottomEnd = 8.dp),
         color = MaterialTheme.colorScheme.surfaceContainerLow,
-        modifier = Modifier.fillMaxWidth().glassRim(cardShape)
+        modifier = Modifier.fillMaxWidth()
     ) {
         Row(
             modifier = Modifier

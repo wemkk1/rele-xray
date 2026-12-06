@@ -159,8 +159,6 @@ import com.veyro.vpn.domain.model.AppBlurMode
 import com.veyro.vpn.domain.model.AppFontStyle
 import com.veyro.vpn.domain.model.AppLanguage
 import com.veyro.vpn.domain.model.AppThemeMode
-import com.veyro.vpn.domain.model.AppVisualStyle
-import com.veyro.vpn.ui.theme.glassRim
 import com.veyro.vpn.domain.model.HttpPingMode
 import com.veyro.vpn.domain.model.PerAppMode
 import com.veyro.vpn.domain.model.PingMethod
@@ -190,6 +188,7 @@ private enum class SettingsPage {
     LANGUAGE,
     STATS,
     PING,
+    NETWORK_RESTRICTIONS,
     SPEEDTEST,
     XRAY,
     ABOUT,
@@ -318,6 +317,13 @@ fun SettingsScreen(
                 onSetPingTestUrl = onSetPingTestUrl,
                 onBack = { currentPage = SettingsPage.ROOT }
             )
+
+            SettingsPage.NETWORK_RESTRICTIONS -> SubpageScaffold(
+                title = if (uiState.settings.language == AppLanguage.RU) "Проверка белых списков" else "Allowlist check",
+                onBack = { currentPage = SettingsPage.ROOT }
+            ) {
+                NetworkRestrictionsContent(uiState.settings.language == AppLanguage.RU)
+            }
 
             SettingsPage.SPEEDTEST -> SpeedTestPage(
                 uiState = uiState,
@@ -451,6 +457,14 @@ private fun SettingsRootPage(
             onClick = { onNavigate(SettingsPage.PING) }
         )
 
+        SettingsMenuRow(
+            icon = Icons.Rounded.Wifi,
+            title = if (russian) "Проверка белых списков" else "Allowlist check",
+            subtitle = if (russian) "Доступность доменов по TCP и ICMP" else "Domain reachability over TCP and ICMP",
+            shape = RoundedCornerShape(6.dp),
+            onClick = { onNavigate(SettingsPage.NETWORK_RESTRICTIONS) }
+        )
+
         val stState = uiState.speedTestState
         val speedTestSub = if (stState.downloadMbps != null && stState.uploadMbps != null) {
             String.format(
@@ -501,7 +515,7 @@ private fun SettingsMenuRow(
         onClick = onClick,
         shape = shape,
         color = MaterialTheme.colorScheme.surfaceContainerLow,
-        modifier = Modifier.fillMaxWidth().glassRim(shape)
+        modifier = Modifier.fillMaxWidth()
     ) {
         Row(
             modifier = Modifier
@@ -630,8 +644,6 @@ private fun ThemeSettingsPage(
 
     SubpageScaffold(title = strings.themeSectionTitle, onBack = onBack) {
         Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-            VisualStylePicker(settings.visualStyle, settings.language == AppLanguage.RU)
-            Spacer(Modifier.height(10.dp))
             // Theme Mode Card with Expressive Rounded-Square / Scalloped Tiles
             Surface(
                 shape = RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp, bottomStart = 6.dp, bottomEnd = 6.dp),
@@ -889,35 +901,6 @@ private fun ThemeSettingsPage(
             }
             Spacer(Modifier.height(10.dp))
             HomeVisibilitySettings(settings)
-        }
-    }
-}
-
-@Composable
-private fun VisualStylePicker(style: AppVisualStyle, russian: Boolean) {
-    val prefs = (LocalContext.current.applicationContext as com.veyro.vpn.VeyroApplication).preferencesManager
-    val scope = rememberCoroutineScope()
-    val shape = RoundedCornerShape(22.dp)
-    Surface(
-        shape = shape,
-        color = MaterialTheme.colorScheme.surfaceContainerLow,
-        modifier = Modifier.fillMaxWidth().glassRim(shape)
-    ) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Text(if (russian) "Стиль интерфейса" else "Interface style", style = MaterialTheme.typography.titleMedium)
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                listOf(
-                    AppVisualStyle.MATERIAL_EXPRESSIVE to "Material 3 Expressive",
-                    AppVisualStyle.LIQUID_GLASS to "Liquid Glass · Beta"
-                ).forEach { (option, label) ->
-                    androidx.compose.material3.FilterChip(
-                        selected = style == option,
-                        onClick = { scope.launch { prefs.setVisualStyle(option) } },
-                        label = { Text(label) },
-                        modifier = Modifier.weight(1f)
-                    )
-                }
-            }
         }
     }
 }

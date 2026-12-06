@@ -5,17 +5,6 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class SettingsTransferTest {
-    @Test fun transfersGlassStyleIndependentlyFromColorMode() {
-        val source = mutablePreferencesOf(
-            stringPreferencesKey("visual_style") to "LIQUID_GLASS",
-            stringPreferencesKey("theme_mode") to "TERMINAL_OLED"
-        )
-        val target = mutablePreferencesOf()
-        SettingsTransfer.apply(target, SettingsTransfer.validate(SettingsTransfer.export(source)))
-        assertEquals("LIQUID_GLASS", target[stringPreferencesKey("visual_style")])
-        assertEquals("TERMINAL_OLED", target[stringPreferencesKey("theme_mode")])
-    }
-
     @Test fun homeVisibilitySurvivesTransfer() {
         val source = mutablePreferencesOf(
             booleanPreferencesKey("home_show_ip") to false,

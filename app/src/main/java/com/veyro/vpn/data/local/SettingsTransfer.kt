@@ -12,7 +12,6 @@ object SettingsTransfer {
         "dns_provider" to DnsProvider.entries.map { it.name },
         "per_app_mode" to PerAppMode.entries.map { it.name },
         "theme_mode" to AppThemeMode.entries.map { it.name },
-        "visual_style" to AppVisualStyle.entries.map { it.name },
         "accent_color" to AppAccentColor.entries.map { it.name },
         "font_style" to AppFontStyle.entries.map { it.name },
         "blur_mode" to AppBlurMode.entries.map { it.name },
@@ -28,7 +27,6 @@ object SettingsTransfer {
             "dns_provider" to JsonPrimitive("CLOUDFLARE"),
             "per_app_mode" to JsonPrimitive("BYPASS_SELECTED"),
             "theme_mode" to JsonPrimitive("SYSTEM"),
-            "visual_style" to JsonPrimitive(AppVisualStyle.MATERIAL_EXPRESSIVE.name),
             "accent_color" to JsonPrimitive("DYNAMIC"),
             "font_style" to JsonPrimitive("SAN_FRANCISCO"),
             "blur_mode" to JsonPrimitive("GLASS"),
@@ -70,6 +68,7 @@ object SettingsTransfer {
         values.forEach { (key, element) ->
             val value = element as? JsonPrimitive ?: error("Неверное значение настройки")
             require(when {
+                key == "visual_style" -> value.isString && value.content in setOf("MATERIAL_EXPRESSIVE", "LIQUID_GLASS")
                 key in enums -> value.isString && value.content in enums.getValue(key)
                 key in booleans -> !value.isString && value.booleanOrNull != null
                 key in numbers -> !value.isString && value.intOrNull?.let { it in numbers.getValue(key) } == true

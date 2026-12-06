@@ -31,11 +31,6 @@ enum class AppThemeMode {
     val isTerminal: Boolean get() = this == TERMINAL || this == TERMINAL_OLED
 }
 
-enum class AppVisualStyle {
-    MATERIAL_EXPRESSIVE,
-    LIQUID_GLASS
-}
-
 enum class AppAccentColor(val swatchHex: Long) {
     ESPRESSO(0xFF8C5349),
     CORAL(0xFFD96459),
@@ -129,7 +124,6 @@ data class AppSettings(
     val pinnedServerIds: Set<String> = emptySet(),
     val language: AppLanguage = AppLanguage.RU,
     val themeMode: AppThemeMode = AppThemeMode.SYSTEM,
-    val visualStyle: AppVisualStyle = AppVisualStyle.MATERIAL_EXPRESSIVE,
     val homeShowIp: Boolean = true,
     val homeShowTime: Boolean = true,
     val homeShowPing: Boolean = true,

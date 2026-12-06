@@ -77,7 +77,6 @@ import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
-import com.veyro.vpn.ui.theme.LocalLiquidGlass
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.drawscope.clipRect
@@ -184,8 +183,7 @@ class MainActivity : ComponentActivity() {
             VeyroTheme(
                 themeMode = uiState.settings.themeMode,
                 accentColor = uiState.settings.accentColor,
-                fontStyle = uiState.settings.fontStyle,
-                visualStyle = uiState.settings.visualStyle
+                fontStyle = uiState.settings.fontStyle
             ) {
                 var selectedTab by rememberSaveable { mutableIntStateOf(0) }
                 var hideBottomNav by remember { mutableStateOf(false) }
@@ -356,14 +354,6 @@ class MainActivity : ComponentActivity() {
                     LocalLayoutDirection provides layoutDirection
                 ) {
                     val backdropLayer = rememberGraphicsLayer()
-                    val colors = MaterialTheme.colorScheme
-                    val glow = if (LocalLiquidGlass.current && colors.background != Color.Black) {
-                        Brush.verticalGradient(
-                            0f to colors.primary.copy(alpha = 0.19f),
-                            0.50f to Color.Transparent,
-                            1f to colors.tertiary.copy(alpha = 0.16f)
-                        )
-                    } else null
 
                     Surface(
                         color = MaterialTheme.colorScheme.background,
@@ -391,8 +381,6 @@ class MainActivity : ComponentActivity() {
                                     .fillMaxSize()
                                     .drawWithContent {
                                         backdropLayer.record {
-                                            drawRect(colors.background)
-                                            glow?.let { drawRect(it) }
                                             this@drawWithContent.drawContent()
                                         }
                                         drawLayer(backdropLayer)
@@ -552,16 +540,6 @@ private fun FloatingPillBottomNav(
     modifier: Modifier = Modifier
 ) {
     val barShape = CircleShape
-    val unifiedBar = LocalLiquidGlass.current
-    val settingsItem: @Composable () -> Unit = {
-        NavPillItem(
-            selected = selectedTab == 3,
-            icon = Icons.Rounded.Settings,
-            spinning = tunnelConnected,
-            label = settingsLabel,
-            onClick = { onSelectTab(3) }
-        )
-    }
     Row(
         modifier = modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.Center,
@@ -596,11 +574,9 @@ private fun FloatingPillBottomNav(
                     label = statsLabel,
                     onClick = { onSelectTab(2) }
                 )
-                if (unifiedBar) settingsItem()
             }
         }
 
-        if (unifiedBar) return@Row
         Spacer(modifier = Modifier.width(10.dp))
 
         FrostedPillSurface(
@@ -610,7 +586,13 @@ private fun FloatingPillBottomNav(
             backdropLayer = backdropLayer
         ) {
             Box(modifier = Modifier.padding(horizontal = 7.dp, vertical = 7.dp)) {
-                settingsItem()
+                NavPillItem(
+                    selected = selectedTab == 3,
+                    icon = Icons.Rounded.Settings,
+                    spinning = tunnelConnected,
+                    label = settingsLabel,
+                    onClick = { onSelectTab(3) }
+                )
             }
         }
     }
@@ -629,11 +611,10 @@ private fun FrostedPillSurface(
     content: @Composable () -> Unit
 ) {
     val offsetHolder = remember { OffsetHolder() }
-    val glass = LocalLiquidGlass.current
     val clampedBlur = blurPercent.coerceIn(0, 100)
     val useBlur = clampedBlur > 0
     val radiusDp = clampedBlur * 0.28f
-    val surfaceAlpha = 1f - (clampedBlur / 100f) * if (glass) 0.57f else 0.38f
+    val surfaceAlpha = 1f - (clampedBlur / 100f) * 0.38f
 
     Box(
         modifier = modifier
@@ -662,22 +643,17 @@ private fun FrostedPillSurface(
             }
         }
 
-        val material = containerColor.copy(alpha = surfaceAlpha)
         Box(
-            modifier = (if (glass) {
-                Modifier.background(
-                    Brush.verticalGradient(listOf(androidx.compose.ui.graphics.lerp(material, Color.White, 0.12f), material)),
-                    shape
-                )
-            } else Modifier.background(material, shape))
+            modifier = Modifier
+                .background(containerColor.copy(alpha = surfaceAlpha), shape)
                 .then(
-                    if (useBlur || glass) {
+                    if (useBlur) {
                         Modifier.border(
                             width = 0.8.dp,
                             brush = Brush.verticalGradient(
                                 listOf(
-                                    Color.White.copy(alpha = if (glass) 0.55f else 0.16f),
-                                    Color.White.copy(alpha = if (glass) 0.16f else 0.04f)
+                                    Color.White.copy(alpha = 0.16f),
+                                    Color.White.copy(alpha = 0.04f)
                                 )
                             ),
                             shape = shape
