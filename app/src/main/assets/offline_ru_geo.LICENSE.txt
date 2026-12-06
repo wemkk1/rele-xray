@@ -1,0 +1,13 @@
+Offline coordinates and boundaries for the Rele network check
+
+Administrative boundaries: Natural Earth, 1:10m Admin 1 States and Provinces.
+Public domain. https://www.naturalearthdata.com/about/terms-of-use/
+
+Populated place names and center coordinates: GeoNames, cities500.
+Licensed under Creative Commons Attribution 4.0 International.
+https://www.geonames.org/about.html
+https://creativecommons.org/licenses/by/4.0/
+
+Rele subsets the original datasets to Russia, associates place centers with
+administrative polygons, and rounds polygon coordinates.
+The packaged data is intended for approximate network diagnostics.

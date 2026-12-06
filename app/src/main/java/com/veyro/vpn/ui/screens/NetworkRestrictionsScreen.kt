@@ -7,10 +7,12 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Info
+import androidx.compose.material.icons.rounded.Language
 import androidx.compose.material.icons.rounded.Warning
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -158,6 +160,14 @@ internal fun NetworkRestrictionsContent(russian: Boolean) {
                                 Text("GPS · $coordinates", style = MaterialTheme.typography.labelSmall,
                                     color = colors.onSecondaryContainer)
                             }
+                            location?.nearestTown?.let { town ->
+                                val distance = location?.distanceKm ?: 0
+                                Text(
+                                    localized("Рядом · $town ($distance км)", "Nearby · $town ($distance km)"),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = colors.onSecondaryContainer
+                                )
+                            }
                         }
                     }
                 }
@@ -167,8 +177,8 @@ internal fun NetworkRestrictionsContent(russian: Boolean) {
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
-                        localized("Мобильная сеть без VPN. Регион — по GPS через Android.",
-                            "Mobile data without VPN. Android looks up the region from GPS."),
+                        localized("Мобильная сеть без VPN. Регион по GPS офлайн.",
+                            "Mobile data without VPN. Offline region lookup from GPS."),
                         modifier = Modifier.weight(1f),
                         style = MaterialTheme.typography.bodySmall,
                         color = colors.onSurfaceVariant
@@ -194,22 +204,34 @@ internal fun NetworkRestrictionsContent(russian: Boolean) {
             }
         }
         DomainGroup.entries.forEach { group ->
-                Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                Column(
+                    Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)),
+                    verticalArrangement = Arrangement.spacedBy(3.dp)
+                ) {
                     Surface(shape = RoundedCornerShape(6.dp), color = colors.surfaceContainerLow, modifier = Modifier.fillMaxWidth()) {
                         Text(
                             if (group == DomainGroup.RU) localized("Российские домены", "Russian domains")
                             else localized("Зарубежные домены", "Foreign domains"),
-                            style = MaterialTheme.typography.titleSmall,
-                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
+                            style = MaterialTheme.typography.titleMedium,
+                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp)
                         )
                     }
                     group.defaults.forEach { host ->
                         val report = reports[host]
                         Surface(shape = RoundedCornerShape(6.dp), color = colors.surfaceContainerLow) {
-                            Row(Modifier.fillMaxWidth().heightIn(min = 40.dp).padding(horizontal = 12.dp, vertical = 4.dp),
-                                verticalAlignment = Alignment.CenterVertically) {
+                            Row(
+                                Modifier.fillMaxWidth().heightIn(min = 60.dp).padding(horizontal = 14.dp, vertical = 8.dp),
+                                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Box(
+                                    Modifier.size(36.dp).clip(CircleShape).background(colors.surfaceContainerHigh),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Icon(Icons.Rounded.Language, null, Modifier.size(19.dp), tint = colors.primary)
+                                }
                                 Column(Modifier.weight(1f)) {
-                                    Text(host, style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                    Text(host, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                     if (report != null) {
                                         if (report.dnsFailed) {
                                             Text(localized("Ошибка DNS", "DNS failed"), style = MaterialTheme.typography.labelSmall, color = colors.onSurfaceVariant)
@@ -241,6 +263,6 @@ private fun ProbeIndicator(protocol: String, latency: Long?, russian: Boolean) {
     }
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(3.dp)) {
         Icon(if (latency != null) Icons.Rounded.Check else Icons.Rounded.Close, null, Modifier.size(12.dp), tint = tint)
-        Text("$protocol $reading", style = MaterialTheme.typography.labelSmall, color = tint)
+        Text("$protocol $reading", style = MaterialTheme.typography.bodySmall, color = tint)
     }
 }

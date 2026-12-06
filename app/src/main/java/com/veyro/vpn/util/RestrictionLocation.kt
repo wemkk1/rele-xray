@@ -3,11 +3,8 @@ package com.veyro.vpn.util
 import android.Manifest
 import android.content.Context
 import android.content.pm.PackageManager
-import android.location.Address
-import android.location.Geocoder
 import android.location.Location
 import android.location.LocationManager
-import android.os.Build
 import android.os.CancellationSignal
 import android.telephony.SubscriptionManager
 import android.telephony.TelephonyManager
@@ -19,12 +16,13 @@ import kotlinx.coroutines.withTimeoutOrNull
 import java.io.IOException
 import java.util.Locale
 import kotlin.coroutines.resume
-import kotlin.math.round
 
 internal data class RestrictionLocation(
     val region: String? = null,
     val district: String? = null,
-    val coordinates: String? = null
+    val coordinates: String? = null,
+    val nearestTown: String? = null,
+    val distanceKm: Int? = null
 )
 
 internal fun activeDataCarrier(context: Context): String? = runCatching {
@@ -59,40 +57,24 @@ internal suspend fun lookupRestrictionLocation(context: Context): RestrictionLoc
         null
     } ?: return unavailable
 
-    // Send only rounded coordinates to the system provider. Street-level detail is unnecessary.
-    val latitude = round(fix.latitude * 1000) / 1000
-    val longitude = round(fix.longitude * 1000) / 1000
-    val coordinates = String.format(Locale.ROOT, "%.3f, %.3f", latitude, longitude)
-    if (!Geocoder.isPresent()) return RestrictionLocation(coordinates = coordinates)
-    val coder = Geocoder(context, Locale.forLanguageTag("ru-RU"))
-    val address = try {
-        withTimeoutOrNull(5_000) {
-            if (Build.VERSION.SDK_INT >= 33) {
-                suspendCancellableCoroutine<Address?> { continuation ->
-                    coder.getFromLocation(latitude, longitude, 1, object : Geocoder.GeocodeListener {
-                        override fun onGeocode(addresses: MutableList<Address>) {
-                            if (continuation.isActive) continuation.resume(addresses.firstOrNull())
-                        }
-                        override fun onError(errorMessage: String?) {
-                            if (continuation.isActive) continuation.resume(null)
-                        }
-                    })
-                }
-            } else {
-                @Suppress("DEPRECATION")
-                withContext(Dispatchers.IO) { coder.getFromLocation(latitude, longitude, 1)?.firstOrNull() }
+    val coordinates = String.format(Locale.ROOT, "%.3f, %.3f", fix.latitude, fix.longitude)
+    val place = try {
+        withContext(Dispatchers.IO) {
+            context.assets.open("offline_ru_geo.json.gz").use { asset ->
+                OfflineRussiaLookup(asset).find(fix.latitude, fix.longitude)
             }
         }
     } catch (_: IOException) {
         null
     } catch (_: IllegalArgumentException) {
         null
-    } ?: return RestrictionLocation(coordinates = coordinates)
-    val region = address.adminArea?.takeIf { it.isNotBlank() }
+    }
     return RestrictionLocation(
-        region = region,
-        district = if (address.countryCode.equals("RU", true)) region?.let(::federalDistrict) else null,
-        coordinates = coordinates
+        region = place?.region,
+        district = place?.region?.let(::federalDistrict),
+        coordinates = coordinates,
+        nearestTown = place?.nearestTown,
+        distanceKm = place?.distanceKm
     )
 }
 
