@@ -17,6 +17,7 @@ import com.veyro.vpn.domain.model.AppFontStyle
 import com.veyro.vpn.domain.model.AppLanguage
 import com.veyro.vpn.domain.model.AppSettings
 import com.veyro.vpn.domain.model.AppThemeMode
+import com.veyro.vpn.domain.model.AppVisualStyle
 import com.veyro.vpn.domain.model.DailyUsageStat
 import com.veyro.vpn.domain.model.HttpPingMode
 import com.veyro.vpn.domain.model.PerAppMode
@@ -90,6 +91,7 @@ class PreferencesManager(private val context: Context) {
         val PINNED_SERVER_IDS = stringSetPreferencesKey("pinned_server_ids")
         val APP_LANGUAGE = stringPreferencesKey("app_language")
         val THEME_MODE = stringPreferencesKey("theme_mode")
+        val VISUAL_STYLE = stringPreferencesKey("visual_style")
         val ACCENT_COLOR = stringPreferencesKey("accent_color")
         val FONT_STYLE = stringPreferencesKey("font_style")
         val BLUR_MODE = stringPreferencesKey("blur_mode")
@@ -197,6 +199,8 @@ class PreferencesManager(private val context: Context) {
             pinnedServerIds = prefs[Keys.PINNED_SERVER_IDS] ?: emptySet(),
             language = AppLanguage.fromCode(prefs[Keys.APP_LANGUAGE]),
             themeMode = themeMode,
+            visualStyle = AppVisualStyle.entries.firstOrNull { it.name == prefs[Keys.VISUAL_STYLE] }
+                ?: AppVisualStyle.MATERIAL_EXPRESSIVE,
             homeShowIp = prefs[booleanPreferencesKey("home_show_ip")] ?: true,
             homeShowTime = prefs[booleanPreferencesKey("home_show_time")] ?: true,
             homeShowPing = prefs[booleanPreferencesKey("home_show_ping")] ?: true,
@@ -484,6 +488,10 @@ class PreferencesManager(private val context: Context) {
 
     suspend fun setThemeMode(mode: AppThemeMode) {
         context.dataStore.edit { it[Keys.THEME_MODE] = mode.name }
+    }
+
+    suspend fun setVisualStyle(style: AppVisualStyle) {
+        context.dataStore.edit { it[Keys.VISUAL_STYLE] = style.name }
     }
 
     suspend fun setAccentColor(accent: AppAccentColor) {

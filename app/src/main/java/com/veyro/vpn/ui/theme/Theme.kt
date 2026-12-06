@@ -11,6 +11,7 @@ import androidx.compose.material3.dynamicDarkColorScheme
 import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.Color
@@ -26,6 +27,7 @@ import com.veyro.vpn.R
 import com.veyro.vpn.domain.model.AppAccentColor
 import com.veyro.vpn.domain.model.AppFontStyle
 import com.veyro.vpn.domain.model.AppThemeMode
+import com.veyro.vpn.domain.model.AppVisualStyle
 
 private data class AccentTokens(
     val darkPrimary: Color,
@@ -302,6 +304,7 @@ fun VeyroTheme(
         AppAccentColor.OCEAN
     },
     fontStyle: AppFontStyle = AppFontStyle.SAN_FRANCISCO,
+    visualStyle: AppVisualStyle = AppVisualStyle.MATERIAL_EXPRESSIVE,
     content: @Composable () -> Unit
 ) {
     val systemDark = isSystemInDarkTheme()
@@ -381,9 +384,16 @@ fun VeyroTheme(
         }
     }
 
-    MaterialTheme(
-        colorScheme = colorScheme,
-        typography = typography,
-        content = content
-    )
+    val glass = visualStyle == AppVisualStyle.LIQUID_GLASS
+    val themedColors = if (glass) {
+        colorScheme.copy(
+            surfaceContainerLow = colorScheme.surfaceContainerLow.copy(alpha = 0.76f),
+            surfaceContainer = colorScheme.surfaceContainer.copy(alpha = 0.84f),
+            surfaceContainerHigh = colorScheme.surfaceContainerHigh.copy(alpha = 0.90f)
+        )
+    } else colorScheme
+
+    CompositionLocalProvider(LocalLiquidGlass provides glass) {
+        MaterialTheme(colorScheme = themedColors, typography = typography, content = content)
+    }
 }

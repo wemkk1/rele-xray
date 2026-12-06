@@ -273,7 +273,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             val vb = pb.getOrElse(i) { 0 }
             if (va != vb) return va.compareTo(vb)
         }
-        return 0
+        return (!a.contains('-')).compareTo(!b.contains('-'))
     }
 
     private suspend fun runAppOpenActions() {
