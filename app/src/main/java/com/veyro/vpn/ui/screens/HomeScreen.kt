@@ -19,7 +19,6 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -39,8 +38,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.rounded.Add
-import androidx.compose.material.icons.rounded.ArrowDownward
-import androidx.compose.material.icons.rounded.ArrowUpward
 import androidx.compose.material.icons.rounded.PowerSettingsNew
 import androidx.compose.material.icons.rounded.Public
 import androidx.compose.material.icons.rounded.QrCodeScanner
@@ -113,9 +110,9 @@ fun HomeScreen(
     }
     var nowMs by remember { mutableLongStateOf(System.currentTimeMillis()) }
     LaunchedEffect(uiState.vpnStatus, uiState.trafficStats.connectedSinceMs) {
-        while (uiState.vpnStatus == VpnStatus.CONNECTED && uiState.trafficStats.connectedSinceMs > 0L) {
+        while (true) {
             nowMs = System.currentTimeMillis()
-            delay(1000L)
+            delay(if (uiState.vpnStatus == VpnStatus.CONNECTED) 1000L else 30_000L)
         }
     }
 
@@ -144,70 +141,33 @@ fun HomeScreen(
     ) {
         Spacer(modifier = Modifier.height(14.dp))
 
-        // Distinct Veyro Header Bar
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Text(
-                text = "Rele",
-                style = MaterialTheme.typography.headlineSmall,
-                fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.onBackground
-            )
-            Surface(
-                shape = CircleShape,
-                color = MaterialTheme.colorScheme.surfaceContainerLow
-            ) {
-                Row(
-                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .size(7.dp)
-                            .clip(CircleShape)
-                            .background(
-                                when (uiState.vpnStatus) {
-                                    VpnStatus.CONNECTED -> Color(0xFF4ADE80)
-                                    VpnStatus.CONNECTING -> Color(0xFFFBBF24)
-                                    VpnStatus.DISCONNECTED -> MaterialTheme.colorScheme.primary.copy(alpha = 0.65f)
-                                }
-                            )
-                    )
-                    Text(
-                        text = "Xray-core",
-                        style = MaterialTheme.typography.labelMedium,
-                        fontWeight = FontWeight.SemiBold,
-                        color = MaterialTheme.colorScheme.primary
-                    )
-                }
-            }
-        }
-
         Spacer(Modifier.weight(1f))
         Spacer(modifier = Modifier.height(12.dp))
 
-        // Connection status
-        VeyroHeroStatusCard(
+        Text("Rele", style = MaterialTheme.typography.titleMedium,
+            color = MaterialTheme.colorScheme.primary)
+        val hour = java.time.Instant.ofEpochMilli(nowMs).atZone(java.time.ZoneId.systemDefault()).hour
+        val greeting = when (hour) {
+            in 5..10 -> strings.greetingMorning
+            in 11..16 -> strings.greetingDay
+            in 17..22 -> strings.greetingEvening
+            else -> strings.greetingNight
+        }
+        Text(greeting, style = MaterialTheme.typography.displaySmall,
+            fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onBackground)
+        Spacer(Modifier.height(8.dp))
+        HomeConnectionDetails(
             status = uiState.vpnStatus,
             settings = uiState.settings,
-            hasServer = hasServer,
             connectedSinceMs = uiState.trafficStats.connectedSinceMs,
             nowMs = nowMs,
-            downloadSpeedBps = uiState.trafficStats.downloadSpeedBytesPerSec,
-            uploadSpeedBps = uiState.trafficStats.uploadSpeedBytesPerSec,
-            selectedServer = uiState.selectedServer,
             externalIp = uiState.externalIp,
             tunnelPingMs = uiState.tunnelPingMs,
             onPingTunnel = onPingTunnel,
             availableUpdate = uiState.availableUpdate,
             onOpenUrl = onOpenUrl,
             updateProgress = updateProgress,
-            russian = russian,
-            onToggleVpn = onToggleVpn
+            russian = russian
         )
 
         Spacer(modifier = Modifier.height(12.dp))
@@ -280,198 +240,67 @@ fun HomeScreen(
 }
 
 @Composable
-private fun VeyroHeroStatusCard(
+private fun HomeConnectionDetails(
     settings: com.veyro.vpn.domain.model.AppSettings,
     status: VpnStatus,
-    hasServer: Boolean,
     connectedSinceMs: Long,
     nowMs: Long,
-    downloadSpeedBps: Long,
-    uploadSpeedBps: Long,
-    selectedServer: ServerConfig?,
     externalIp: String?,
     tunnelPingMs: Long?,
     onPingTunnel: () -> Unit,
     availableUpdate: com.veyro.vpn.ui.AppUpdateInfo?,
     updateProgress: Int?,
     russian: Boolean,
-    onOpenUrl: (String) -> Unit,
-    onToggleVpn: () -> Unit
+    onOpenUrl: (String) -> Unit
 ) {
-    val strings = LocalStrings.current
-
-    val cardBg by animateColorAsState(
-        targetValue = when (status) {
-            VpnStatus.CONNECTED -> MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.78f)
-            VpnStatus.CONNECTING -> MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.72f)
-            VpnStatus.DISCONNECTED -> MaterialTheme.colorScheme.surfaceContainerLow
-        },
-        animationSpec = tween(200),
-        label = "heroBg"
-    )
-
-    val titleText = when (status) {
-        VpnStatus.CONNECTED -> strings.connected
-        VpnStatus.CONNECTING -> strings.connecting
-        VpnStatus.DISCONNECTED -> if (hasServer) strings.disconnected else strings.addServerFirst
-    }
-
-    val statusShapeDepth by animateFloatAsState(
-        targetValue = if (status != VpnStatus.DISCONNECTED) 0.06f else 0f,
-        animationSpec = spring(dampingRatio = 0.6f, stiffness = Spring.StiffnessMediumLow),
-        label = "heroBadgeDepth"
-    )
-    val statusBadgeShape = remember(statusShapeDepth) {
-        if (statusShapeDepth > 0.002f) ScallopedCookieShape(9, statusShapeDepth) else CircleShape
-    }
-    val spinAnim = remember { androidx.compose.animation.core.Animatable(0f) }
-    LaunchedEffect(status) {
-        spinAnim.snapTo(0f)
-        if (status == VpnStatus.CONNECTED) {
-            while (true) {
-                spinAnim.animateTo(360f, tween(12000, easing = LinearEasing))
-                spinAnim.snapTo(0f)
-            }
-        }
-    }
-    val spinAngle = spinAnim.value
-
-    Surface(
-        shape = RoundedCornerShape(28.dp),
-        color = cardBg,
-        modifier = Modifier.fillMaxWidth()
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 20.dp, vertical = 22.dp)
-        ) {
+    val connected = status == VpnStatus.CONNECTED
+    val showTime = settings.homeShowTime && connected && connectedSinceMs > 0L
+    val showIp = settings.homeShowIp && !externalIp.isNullOrBlank()
+    val showPing = settings.homeShowPing && connected
+    Column {
+        if (showTime || showIp || showPing) {
             Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    modifier = Modifier.weight(1f)
-                ) {
-                    when (status) {
-                        VpnStatus.CONNECTED -> Box(
-                            modifier = Modifier
-                                .size(11.dp)
-                                .clip(CircleShape)
-                                .background(Color(0xFF4ADE80))
-                        )
-                        VpnStatus.CONNECTING -> Box(
-                            modifier = Modifier
-                                .size(11.dp)
-                                .clip(CircleShape)
-                                .background(Color(0xFFFBBF24))
-                        )
-                        VpnStatus.DISCONNECTED -> Box(
-                            modifier = Modifier
-                                .size(11.dp)
-                                .border(2.dp, MaterialTheme.colorScheme.onSurfaceVariant, CircleShape)
-                        )
-                    }
-                    Spacer(Modifier.width(10.dp))
-                    AnimatedContent(
-                        targetState = titleText,
-                        transitionSpec = { fadeIn(tween(180)) togetherWith fadeOut(tween(180)) },
-                        label = "heroTitle"
-                    ) { txt ->
-                        Text(
-                            text = txt,
-                            fontSize = 27.sp,
-                            style = MaterialTheme.typography.headlineSmall,
-                            fontWeight = FontWeight.Bold,
-                            color = if (status == VpnStatus.CONNECTED) {
-                                MaterialTheme.colorScheme.onPrimaryContainer
-                            } else {
-                                MaterialTheme.colorScheme.onSurface
-                            }
-                        )
-                    }
-                }
-
-                Box(
-                    contentAlignment = Alignment.Center,
-                    modifier = Modifier
-                        .size(46.dp)
-                        .clip(CircleShape)
-                        .clickable(enabled = hasServer, onClick = onToggleVpn)
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .graphicsLayer { rotationZ = spinAngle }
-                            .clip(statusBadgeShape)
-                            .background(
-                                if (status == VpnStatus.CONNECTED) {
-                                    MaterialTheme.colorScheme.primary
-                                } else {
-                                    MaterialTheme.colorScheme.surfaceContainerHigh
-                                }
-                            )
-                    )
-                    Icon(
-                        imageVector = Icons.Rounded.PowerSettingsNew,
-                        contentDescription = null,
-                        tint = if (status == VpnStatus.CONNECTED) {
-                            MaterialTheme.colorScheme.onPrimary
-                        } else {
-                            MaterialTheme.colorScheme.onSurfaceVariant
-                        },
-                        modifier = Modifier.size(21.dp)
-                    )
-                }
-            }
-
-            Spacer(Modifier.height(14.dp))
-
-            Row(
-                modifier = Modifier.height(36.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                AnimatedVisibility(settings.homeShowTime && status == VpnStatus.CONNECTED && connectedSinceMs > 0L,
+                AnimatedVisibility(showTime,
                     enter = fadeIn(), exit = fadeOut()) {
                     val elapsed = (nowMs - connectedSinceMs).coerceAtLeast(0L)
                     MetaBadge(text = TrafficFormatter.formatDuration(elapsed))
                 }
                 AnimatedVisibility(
-                    settings.homeShowIp && !externalIp.isNullOrBlank(),
+                    showIp,
                     modifier = Modifier.weight(1f, fill = false),
                     enter = fadeIn(), exit = fadeOut()
                 ) {
                     MetaBadge(text = externalIp.orEmpty())
                 }
-                if (settings.homeShowPing && status == VpnStatus.CONNECTED) {
+                if (showPing) {
                     val pingText = when {
-                        tunnelPingMs == null -> "GET"
-                        tunnelPingMs == 0L -> "GET …"
+                        tunnelPingMs == null -> if (russian) "Пинг" else "Ping"
+                        tunnelPingMs == 0L -> "…"
                         tunnelPingMs < 0L -> if (russian) "нет пинга" else "no ping"
-                        russian -> "GET $tunnelPingMs мс"
-                        else -> "GET $tunnelPingMs ms"
+                        russian -> "$tunnelPingMs мс"
+                        else -> "$tunnelPingMs ms"
                     }
                     MetaBadge(text = pingText, onClick = onPingTunnel)
                 }
             }
-            if (availableUpdate != null || updateProgress != null) {
-                val progress = updateProgress
-                TextButton(
-                    onClick = { availableUpdate?.let { onOpenUrl(it.releaseUrl) } },
-                    enabled = progress == null || progress == 100
-                ) {
-                    Text(when {
-                        progress == 100 -> if (russian) "Готово к установке" else "Ready to install"
-                        progress != null -> if (russian) "Загрузка $progress%" else "Downloading $progress%"
-                        else -> if (russian) "Обновить" else "Update"
-                    })
-                }
-                if (progress != null && progress < 100) {
-                    LinearProgressIndicator(progress = { progress / 100f }, modifier = Modifier.fillMaxWidth())
-                }
+        }
+        if (availableUpdate != null || updateProgress != null) {
+            val progress = updateProgress
+            TextButton(
+                onClick = { availableUpdate?.let { onOpenUrl(it.releaseUrl) } },
+                enabled = progress == null || progress == 100
+            ) {
+                Text(when {
+                    progress == 100 -> if (russian) "Готово к установке" else "Ready to install"
+                    progress != null -> if (russian) "Загрузка $progress%" else "Downloading $progress%"
+                    else -> if (russian) "Обновить" else "Update"
+                })
+            }
+            if (progress != null && progress < 100) {
+                LinearProgressIndicator(progress = { progress / 100f }, modifier = Modifier.fillMaxWidth())
             }
         }
     }
@@ -563,18 +392,20 @@ private fun SelectedServerCard(
 
             Column(modifier = Modifier.weight(1f)) {
                 val topLabel = when {
-                    server == null -> "Xray-core"
+                    server == null -> ""
                     !subscriptionName.isNullOrBlank() -> subscriptionName
                     else -> server.displayDescription
                 }
-                TwemojiText(
-                    text = topLabel,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-                Spacer(modifier = Modifier.height(2.dp))
+                if (topLabel.isNotBlank()) {
+                    TwemojiText(
+                        text = topLabel,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    Spacer(modifier = Modifier.height(2.dp))
+                }
                 TwemojiText(
                     text = cleanName,
                     style = MaterialTheme.typography.titleMedium,

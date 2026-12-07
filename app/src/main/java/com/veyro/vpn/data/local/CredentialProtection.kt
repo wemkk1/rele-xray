@@ -1,17 +1,21 @@
 package com.veyro.vpn.data.local
 
 import android.security.keystore.KeyGenParameterSpec
+import android.security.keystore.KeyInfo
 import android.security.keystore.KeyProperties
+import android.security.keystore.StrongBoxUnavailableException
 import java.security.KeyStore
 import javax.crypto.Cipher
 import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
+import javax.crypto.SecretKeyFactory
 import javax.crypto.spec.GCMParameterSpec
 
 @OptIn(ExperimentalStdlibApi::class)
 internal class CredentialProtection(keySource: () -> SecretKey) {
     private val key by lazy(keySource)
     fun encrypt(value: String, context: String): String {
+        require(!value.startsWith(PREFIX)) { "Credential is already protected" }
         val cipher = Cipher.getInstance("AES/GCM/NoPadding")
         cipher.init(Cipher.ENCRYPT_MODE, key)
         check(cipher.iv.size == NONCE_BYTES)
@@ -55,17 +59,36 @@ internal object CredentialKeys {
     fun prepareDatabaseKey() = createIfAbsent(DATABASE_ALIAS)
     fun prepareIdentityKey() = createIfAbsent(IDENTITY_ALIAS)
 
+    fun databaseSecurityLevel(): Int = securityLevel(DATABASE_ALIAS)
+    fun identitySecurityLevel(): Int = securityLevel(IDENTITY_ALIAS)
+
+    private fun securityLevel(alias: String): Int {
+        val key = readKey(alias)
+        val info = SecretKeyFactory.getInstance(key.algorithm, KEYSTORE)
+            .getKeySpec(key, KeyInfo::class.java) as KeyInfo
+        return info.securityLevel
+    }
+
     @Synchronized
     private fun createIfAbsent(alias: String) {
         if (loadStore().containsAlias(alias)) return
-        KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, KEYSTORE).apply {
-            init(KeyGenParameterSpec.Builder(alias, KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT)
+        fun specification(strongBox: Boolean) =
+            KeyGenParameterSpec.Builder(alias, KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT)
                 .setKeySize(256)
                 .setBlockModes(KeyProperties.BLOCK_MODE_GCM)
                 .setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE)
                 .setRandomizedEncryptionRequired(true)
-                .build())
-        }.generateKey()
+                .setIsStrongBoxBacked(strongBox)
+                .build()
+        try {
+            KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, KEYSTORE).apply {
+                init(specification(true))
+            }.generateKey()
+        } catch (_: StrongBoxUnavailableException) {
+            KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, KEYSTORE).apply {
+                init(specification(false))
+            }.generateKey()
+        }
     }
 
     private fun readKey(alias: String): SecretKey =

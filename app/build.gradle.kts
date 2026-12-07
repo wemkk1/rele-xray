@@ -35,8 +35,8 @@ android {
         applicationId = "com.veyro.vpn"
         minSdk = 31
         targetSdk = 35
-        versionCode = 29
-        versionName = "0.15.0"
+        versionCode = 31
+        versionName = "0.15.2"
         buildConfigField("String", "BUILD_TIME", "\"$buildTimeFormatted\"")
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
@@ -83,6 +83,9 @@ android {
         }
         debug {
             isMinifyEnabled = false
+            if (providers.gradleProperty("isolatedInstrumentation").orNull == "true") {
+                applicationIdSuffix = ".instrumentation"
+            }
         }
     }
 

@@ -5,6 +5,12 @@ and debug APKs for arm64-v8a, armeabi-v7a, and universal devices.
 
 Modern Android VPN client powered by **Xray-core** (`libXray`) and a custom **Rust TUN bridge** (`netstack-smoltcp` + `tun2`) with a **Material 3 Expressive** UI.
 
+## What's new in 0.15.2
+
+- The home screen groups the greeting, network details, current server and connection button at the bottom. The IP, connection time and ping have individual visibility switches.
+- Appearance settings offer System, Light, Dark and AMOLED modes. Previous Terminal and Terminal OLED choices migrate to Dark and AMOLED.
+- About puts the compact settings transfer section at the bottom. Encrypted server backups open on their own settings page.
+
 ## What's new in 0.15.0
 
 - The Servers screen opens with the provider list collapsed and the selected provider visible. Its card shows the last update, expiry, traffic usage and quota when the subscription supplies them. The card also offers one-tap refresh and opens the full provider list.
@@ -25,7 +31,7 @@ Modern Android VPN client powered by **Xray-core** (`libXray`) and a custom **Ru
   - Home screen widget.
   - Built-in **SpeedTest** with measurement history and traffic statistics.
   - Import configs via `veyro://` deep links, clipboard, file, or QR code.
-- **Appearance:** System, light, dark, AMOLED and terminal themes; terminal OLED background; accent colors, fonts, panel blur and alternative colored R icons. The home screen can hide IP, connection time and GET ping.
+- **Appearance:** System, light, dark, and AMOLED themes; accent colors, fonts, panel blur and alternative colored R icons. The home screen can hide IP, connection time and ping.
 - **Network diagnostics:** TCP, ICMP, GET and HEAD latency checks; a mobile-network allowlist check comparing Russian and overseas domains. Optional GPS results include an offline approximate region, federal district and nearby populated place. The allowlist result is an inference, not confirmation of an operator policy.
 - **Subscriptions and identity:** Configurable refresh, ping and connect-on-open options, plus Happ/INCY-compatible headers and optional HWID transmission.
 - **Backup and transfer:** Password-encrypted server backup export and import, legacy JSON import, and portable settings transfer.

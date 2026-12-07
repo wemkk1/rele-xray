@@ -109,6 +109,11 @@ abstract class VeyroDatabase : RoomDatabase() {
                         override fun onCreate(db: SupportSQLiteDatabase) {
                             CredentialKeys.prepareDatabaseKey()
                         }
+
+                        override fun onOpen(db: SupportSQLiteDatabase) {
+                            // The old plaintext pages can survive the committed migration in WAL frames.
+                            checkpointCredentialWal(db)
+                        }
                     })
                     .build()
                     .also { INSTANCE = it }

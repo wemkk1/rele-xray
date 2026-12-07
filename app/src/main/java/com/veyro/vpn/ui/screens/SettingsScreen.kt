@@ -183,7 +183,7 @@ import kotlin.math.sin
 
 private enum class SettingsPage {
     ROOT,
-    TRANSFER,
+    BACKUP,
     THEME,
     APP_ICON,
     LANGUAGE,
@@ -247,7 +247,11 @@ fun SettingsScreen(
     }
 
     BackHandler(enabled = currentPage != SettingsPage.ROOT) {
-        currentPage = if (currentPage == SettingsPage.APPS) SettingsPage.XRAY else SettingsPage.ROOT
+        currentPage = when (currentPage) {
+            SettingsPage.APPS -> SettingsPage.XRAY
+            SettingsPage.BACKUP -> SettingsPage.ABOUT
+            else -> SettingsPage.ROOT
+        }
     }
 
     AnimatedContent(
@@ -267,9 +271,12 @@ fun SettingsScreen(
             .statusBarsPadding()
     ) { page ->
         when (page) {
-            SettingsPage.TRANSFER -> SubpageScaffold("Перенос настроек", { currentPage = SettingsPage.ROOT }) {
-                com.veyro.vpn.ui.components.SettingsTransferCard()
-            }
+            SettingsPage.BACKUP -> ServerBackupSettingsPage(
+                russian = uiState.settings.language == AppLanguage.RU,
+                onExportBackup = onExportBackup,
+                onImportBackup = onImportBackup,
+                onBack = { currentPage = SettingsPage.ABOUT }
+            )
             SettingsPage.ROOT -> SettingsRootPage(
                 uiState = uiState,
                 onNavigate = { currentPage = it }
@@ -362,8 +369,7 @@ fun SettingsScreen(
                 uiState = uiState,
                 onOpenUrl = onOpenUrl,
                 onCheckUpdates = onCheckUpdates,
-                onExportBackup = onExportBackup,
-                onImportBackup = onImportBackup,
+                onOpenBackup = { currentPage = SettingsPage.BACKUP },
                 onBack = { currentPage = SettingsPage.ROOT }
             )
 
@@ -396,7 +402,6 @@ private fun SettingsRootPage(
         AppThemeMode.LIGHT -> strings.themeLight
         AppThemeMode.DARK -> strings.themeDark
         AppThemeMode.AMOLED -> strings.themeAmoled
-        AppThemeMode.TERMINAL, AppThemeMode.TERMINAL_OLED -> strings.themeTerminal
     }
 
     val fontLabel = when (settings.fontStyle) {
@@ -628,8 +633,7 @@ private fun ThemeSettingsPage(
         Triple(AppThemeMode.SYSTEM, strings.themeSystem, Icons.Rounded.AutoAwesome),
         Triple(AppThemeMode.LIGHT, strings.themeLight, Icons.Rounded.WbSunny),
         Triple(AppThemeMode.DARK, strings.themeDark, Icons.Rounded.DarkMode),
-        Triple(AppThemeMode.AMOLED, strings.themeAmoled, Icons.Rounded.Contrast),
-        Triple(AppThemeMode.TERMINAL, strings.themeTerminal, Icons.Rounded.Terminal)
+        Triple(AppThemeMode.AMOLED, strings.themeAmoled, Icons.Rounded.Contrast)
     )
     val blurTiles = listOf(
         Triple(AppBlurMode.OFF, strings.blurOff, Icons.Rounded.BlurOff),
@@ -662,8 +666,7 @@ private fun ThemeSettingsPage(
                                 overflow = TextOverflow.Ellipsis
                             )
                             Text(
-                                text = if (themeMode.isTerminal) strings.themeTerminal
-                                else modeTiles.firstOrNull { it.first == themeMode }?.second.orEmpty(),
+                                text = modeTiles.firstOrNull { it.first == themeMode }?.second.orEmpty(),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 maxLines = 1,
@@ -673,7 +676,7 @@ private fun ThemeSettingsPage(
                         Spacer(Modifier.width(12.dp))
                         Row(modifier = Modifier.fillMaxWidth().padding(top = 12.dp).horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                             modeTiles.forEach { (mode, _, icon) ->
-                                val selected = themeMode == mode || (mode == AppThemeMode.TERMINAL && themeMode.isTerminal)
+                                val selected = themeMode == mode
                                 val shape = remember(selected, mode) {
                                     when {
                                         selected && mode == AppThemeMode.SYSTEM -> ScallopedCookieShape(9, 0.055f)
@@ -777,15 +780,6 @@ private fun ThemeSettingsPage(
             Spacer(Modifier.height(10.dp))
 
 
-            if (themeMode.isTerminal) {
-                Surface(shape = RoundedCornerShape(22.dp), color = MaterialTheme.colorScheme.surfaceContainerLow) {
-                    Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Text("OLED", Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
-                        Switch(checked = themeMode == AppThemeMode.TERMINAL_OLED,
-                            onCheckedChange = { onSetThemeMode(if (it) AppThemeMode.TERMINAL_OLED else AppThemeMode.TERMINAL) })
-                    }
-                }
-            }
             // Font Picker Card (Google Sans / San Francisco / System)
             Surface(
                 shape = RoundedCornerShape(22.dp),
@@ -2235,17 +2229,14 @@ private fun XraySettingsPage(
 }
 
 @Composable
-private fun AboutSettingsPage(
-    uiState: MainUiState,
-    onOpenUrl: (String) -> Unit,
-    onCheckUpdates: () -> Unit,
+private fun ServerBackupSettingsPage(
+    russian: Boolean,
     onExportBackup: () -> String = { "[]" },
     onImportBackup: (String, (Int) -> Unit) -> Unit = { _, cb -> cb(0) },
     onBack: () -> Unit
 ) {
     val context = LocalContext.current
     val importScope = rememberCoroutineScope()
-    val russian = uiState.settings.language == AppLanguage.RU
     var pendingPassword by remember { mutableStateOf<CharArray?>(null) }
     var pendingBackup by remember { mutableStateOf<String?>(null) }
     var requestExportPassword by remember { mutableStateOf(false) }
@@ -2345,6 +2336,63 @@ private fun AboutSettingsPage(
             dismissButton = { TextButton(onClick = close) { Text(if (russian) "Отмена" else "Cancel") } }
         )
     }
+    SubpageScaffold(title = if (russian) "Резервная копия серверов" else "Server backup", onBack = onBack) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Surface(
+                    onClick = { requestExportPassword = true },
+                    shape = RoundedCornerShape(18.dp),
+                    color = MaterialTheme.colorScheme.surfaceContainerLow,
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 14.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.Center
+                    ) {
+                        Icon(Icons.Rounded.Upload, contentDescription = null, modifier = Modifier.size(18.dp), tint = MaterialTheme.colorScheme.primary)
+                        Spacer(Modifier.width(8.dp))
+                        Text(
+                            text = if (russian) "Экспорт" else "Export",
+                            style = MaterialTheme.typography.labelLarge,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                    }
+                }
+                Surface(
+                    onClick = { importLauncher.launch(arrayOf("application/json", "text/plain", "*/*")) },
+                    shape = RoundedCornerShape(18.dp),
+                    color = MaterialTheme.colorScheme.surfaceContainerLow,
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 14.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.Center
+                    ) {
+                        Icon(Icons.Rounded.Download, contentDescription = null, modifier = Modifier.size(18.dp), tint = MaterialTheme.colorScheme.primary)
+                        Spacer(Modifier.width(8.dp))
+                        Text(
+                            text = if (russian) "Импорт" else "Import",
+                            style = MaterialTheme.typography.labelLarge,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                    }
+                }
+            }
+    }
+}
+
+@Composable
+private fun AboutSettingsPage(
+    uiState: MainUiState,
+    onOpenUrl: (String) -> Unit,
+    onCheckUpdates: () -> Unit,
+    onOpenBackup: () -> Unit,
+    onBack: () -> Unit
+) {
     val strings = LocalStrings.current
     val coreStatusText = when (uiState.vpnStatus) {
         VpnStatus.CONNECTED -> strings.connected.lowercase()
@@ -2353,7 +2401,6 @@ private fun AboutSettingsPage(
     }
 
     SubpageScaffold(title = strings.aboutSectionTitle, onBack = onBack) {
-        com.veyro.vpn.ui.components.SettingsTransferCard()
         Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
             AboutGroupedCard(
                 title = strings.appVersionLabel,
@@ -2522,54 +2569,20 @@ private fun AboutSettingsPage(
                     }
                 }
             }
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                Surface(
-                    onClick = { requestExportPassword = true },
-                    shape = RoundedCornerShape(6.dp),
-                    color = MaterialTheme.colorScheme.surfaceContainerLow,
-                    modifier = Modifier.weight(1f)
-                ) {
-                    Row(
-                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 14.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.Center
-                    ) {
-                        Icon(Icons.Rounded.Upload, contentDescription = null, modifier = Modifier.size(18.dp), tint = MaterialTheme.colorScheme.primary)
-                        Spacer(Modifier.width(8.dp))
-                        Text(
-                            text = if (uiState.settings.language == AppLanguage.RU) "Экспорт" else "Export",
-                            style = MaterialTheme.typography.labelLarge,
-                            fontWeight = FontWeight.SemiBold
-                        )
-                    }
-                }
-                Surface(
-                    onClick = { importLauncher.launch(arrayOf("application/json", "text/plain", "*/*")) },
-                    shape = RoundedCornerShape(6.dp),
-                    color = MaterialTheme.colorScheme.surfaceContainerLow,
-                    modifier = Modifier.weight(1f)
-                ) {
-                    Row(
-                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 14.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.Center
-                    ) {
-                        Icon(Icons.Rounded.Download, contentDescription = null, modifier = Modifier.size(18.dp), tint = MaterialTheme.colorScheme.primary)
-                        Spacer(Modifier.width(8.dp))
-                        Text(
-                            text = if (uiState.settings.language == AppLanguage.RU) "Импорт" else "Import",
-                            style = MaterialTheme.typography.labelLarge,
-                            fontWeight = FontWeight.SemiBold
-                        )
-                    }
-                }
-            }
         }
+        FilledTonalButton(
+            onClick = onOpenBackup,
+            shape = RoundedCornerShape(22.dp),
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Text(if (uiState.settings.language == AppLanguage.RU) "Резервная копия серверов" else "Server backup")
+        }
+        com.veyro.vpn.ui.components.SettingsTransferCard(
+            russian = uiState.settings.language == AppLanguage.RU
+        )
     }
 }
+
 
 @Composable
 private fun CloudflareLogo(tint: Color, modifier: Modifier = Modifier) {

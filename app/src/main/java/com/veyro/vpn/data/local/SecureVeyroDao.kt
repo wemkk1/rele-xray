@@ -61,6 +61,9 @@ private fun SubscriptionEntity.protect(encrypt: Boolean): SubscriptionEntity {
 internal fun subscriptionDisplayHost(url: String): String =
     runCatching { URI(url).host }.getOrNull()?.takeIf { it.isNotBlank() } ?: "Subscription"
 
+internal fun checkpointCredentialWal(database: SupportSQLiteDatabase): Boolean =
+    database.query("PRAGMA wal_checkpoint(TRUNCATE)").use { it.moveToFirst() && it.getInt(0) == 0 }
+
 /** Invoked by Room inside its schema upgrade transaction. */
 internal fun migrateCredentials(database: SupportSQLiteDatabase) {
     CredentialKeys.prepareDatabaseKey()

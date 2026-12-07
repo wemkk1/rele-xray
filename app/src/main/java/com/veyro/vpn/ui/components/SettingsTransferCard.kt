@@ -17,7 +17,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 @Composable
-fun SettingsTransferCard() {
+fun SettingsTransferCard(russian: Boolean) {
     val context = LocalContext.current
     val prefs = (context.applicationContext as VeyroApplication).preferencesManager
     val scope = rememberCoroutineScope()
@@ -52,14 +52,11 @@ fun SettingsTransferCard() {
     }
     Surface(shape = RoundedCornerShape(26.dp), color = MaterialTheme.colorScheme.surfaceContainerLow) {
         Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Text("Перенос настроек", style = MaterialTheme.typography.titleMedium)
-            Text("1. Сохрани файл на этом устройстве.\n2. Передай его на другой телефон.\n3. Открой здесь и подтверди импорт.",
-                style = MaterialTheme.typography.bodyMedium)
-            Text("Оформление, язык, DNS, режим VPN, пинг и маршрутизация.",
-                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(if (russian) "Перенос настроек" else "Transfer settings",
+                style = MaterialTheme.typography.titleMedium)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                FilledTonalButton(enabled = !busy, onClick = { export.launch("veyro-settings.json") }) { Text("Сохранить") }
-                FilledTonalButton(enabled = !busy, onClick = { import.launch(arrayOf("application/json", "text/plain", "application/octet-stream")) }) { Text("Принять") }
+                FilledTonalButton(enabled = !busy, onClick = { export.launch("veyro-settings.json") }) { Text(if (russian) "Сохранить" else "Save") }
+                FilledTonalButton(enabled = !busy, onClick = { import.launch(arrayOf("application/json", "text/plain", "application/octet-stream")) }) { Text(if (russian) "Принять" else "Import") }
             }
             if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
             message?.let { Text(it, style = MaterialTheme.typography.bodySmall) }

@@ -46,7 +46,9 @@ object SettingsTransfer {
                 values[key.name] = when (value) {
                     is Boolean -> JsonPrimitive(value)
                     is Int -> JsonPrimitive(value)
-                    else -> JsonPrimitive(value.toString())
+                    else -> JsonPrimitive(
+                        if (key.name == "theme_mode") AppThemeMode.fromStored(value.toString()).name else value.toString()
+                    )
                 }
             }
         }
@@ -63,7 +65,11 @@ object SettingsTransfer {
         require(root["format"]?.jsonPrimitive?.content == "veyro-settings" && root["version"]?.jsonPrimitive?.intOrNull == 1) {
             "Неподдерживаемый файл настроек"
         }
-        val values = root.getValue("settings").jsonObject
+        val values = JsonObject(root.getValue("settings").jsonObject.mapValues { (key, value) ->
+            if (key == "theme_mode" && value is JsonPrimitive && value.isString &&
+                value.content in setOf("TERMINAL", "TERMINAL_OLED")
+            ) JsonPrimitive(AppThemeMode.fromStored(value.content).name) else value
+        })
         require(values.size in 1..24) { "Файл настроек пуст или повреждён" }
         values.forEach { (key, element) ->
             val value = element as? JsonPrimitive ?: error("Неверное значение настройки")

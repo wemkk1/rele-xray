@@ -171,9 +171,7 @@ class PreferencesManager(private val context: Context) {
 
         val savedHwid = prefs[protectedHwidKey]?.let { CredentialKeys.identity.decrypt(it, IDENTITY_CONTEXT) }.orEmpty()
 
-        val themeMode = runCatching {
-            AppThemeMode.valueOf(prefs[Keys.THEME_MODE] ?: AppThemeMode.SYSTEM.name)
-        }.getOrDefault(AppThemeMode.SYSTEM)
+        val themeMode = AppThemeMode.fromStored(prefs[Keys.THEME_MODE])
 
         val defaultAccent = if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S) {
             AppAccentColor.DYNAMIC

@@ -24,11 +24,15 @@ enum class AppThemeMode {
     SYSTEM,
     LIGHT,
     DARK,
-    AMOLED,
-    TERMINAL,
-    TERMINAL_OLED;
+    AMOLED;
 
-    val isTerminal: Boolean get() = this == TERMINAL || this == TERMINAL_OLED
+    companion object {
+        fun fromStored(value: String?): AppThemeMode = when (value) {
+            "TERMINAL" -> DARK
+            "TERMINAL_OLED" -> AMOLED
+            else -> entries.firstOrNull { it.name == value } ?: SYSTEM
+        }
+    }
 }
 
 enum class AppAccentColor(val swatchHex: Long) {

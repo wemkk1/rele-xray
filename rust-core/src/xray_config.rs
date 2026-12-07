@@ -325,7 +325,7 @@ pub fn build_xray_balancer_config_with_routing(
     }));
 
     let mut root = json!({
-        "log": { "loglevel": "warning" },
+        "log": { "loglevel": "none" },
         "stats": {},
         "api": {
             "tag": "api",
@@ -451,7 +451,7 @@ fn build_xray_config_internal(
         }
         json!({
             "log": {
-                "loglevel": "warning"
+                "loglevel": "none"
             },
             "stats": {},
             "api": {
@@ -523,7 +523,7 @@ fn patch_raw_xray_json_for_android(
     // 1. Security: prevent arbitrary file logging or log-path crashes on Android
     obj.insert(
         "log".to_string(),
-        json!({ "loglevel": if include_full_services { "warning" } else { "none" } }),
+        json!({ "loglevel": "none" }),
     );
 
     // 2. Security: inspect outbounds — reject rogue local-proxy outbounds pointing at loopback (routing loop / API access)

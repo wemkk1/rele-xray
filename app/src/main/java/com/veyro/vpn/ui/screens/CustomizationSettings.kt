@@ -5,6 +5,8 @@ import android.content.Context
 import android.content.pm.PackageManager
 import android.os.Build
 import androidx.compose.foundation.background
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.ui.semantics.Role
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
@@ -105,43 +107,35 @@ internal fun HomeVisibilitySettings(settings: com.veyro.vpn.domain.model.AppSett
     val prefs = remember(context) { (context.applicationContext as com.veyro.vpn.VeyroApplication).preferencesManager }
     val scope = rememberCoroutineScope()
     val russian = settings.language == com.veyro.vpn.domain.model.AppLanguage.RU
-    Surface(shape = RoundedCornerShape(22.dp), color = MaterialTheme.colorScheme.surfaceContainerLow) {
-      Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-        Text(if (russian) "Главная" else "Home", style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(12.dp))
-        listOf(
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+        Text(
+            text = if (russian) "Главная" else "Home",
+            style = MaterialTheme.typography.titleMedium,
+            modifier = Modifier.padding(start = 16.dp, bottom = 8.dp)
+        )
+        val options = listOf(
             Triple("ip", if (russian) "Показывать IP" else "Show IP", settings.homeShowIp),
             Triple("time", if (russian) "Время подключения" else "Connection time", settings.homeShowTime),
-            Triple("ping", if (russian) "GET-пинг" else "GET ping", settings.homeShowPing)
-        ).forEach { (key, label, checked) ->
-            fun update(value: Boolean) { scope.launch {
-                prefs.setHomeVisibility(key, value)
-            } }
-            CustomizationRow(true, { update(!checked) }) {
-                Text(label, Modifier.weight(1f))
-                Switch(checked = checked, onCheckedChange = { update(it) })
+            Triple("ping", if (russian) "Пинг" else "Ping", settings.homeShowPing)
+        )
+        options.forEachIndexed { index, (key, label, checked) ->
+            val shape = when (index) {
+                0 -> RoundedCornerShape(22.dp, 22.dp, 8.dp, 8.dp)
+                options.lastIndex -> RoundedCornerShape(8.dp, 8.dp, 22.dp, 22.dp)
+                else -> RoundedCornerShape(8.dp)
+            }
+            Row(
+                modifier = Modifier.fillMaxWidth().clip(shape)
+                    .background(MaterialTheme.colorScheme.surfaceContainerLow)
+                    .toggleable(value = checked, role = Role.Switch,
+                        onValueChange = { value -> scope.launch { prefs.setHomeVisibility(key, value) } })
+                    .padding(horizontal = 16.dp, vertical = 10.dp).heightIn(min = 40.dp),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(label, Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
+                Switch(checked = checked, onCheckedChange = null)
             }
         }
-      }
-    }
-}
-
-@Composable
-private fun CustomizationRow(
-    enabled: Boolean,
-    onClick: () -> Unit,
-    content: @Composable RowScope.() -> Unit
-) {
-    val shape = RoundedCornerShape(16.dp)
-    Surface(
-        modifier = Modifier.fillMaxWidth().clip(shape).clickable(enabled = enabled, onClick = onClick),
-        shape = shape,
-        color = MaterialTheme.colorScheme.surfaceContainerLow
-    ) {
-        Row(
-            Modifier.padding(horizontal = 14.dp, vertical = 10.dp).heightIn(min = 40.dp),
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            content = content
-        )
     }
 }
