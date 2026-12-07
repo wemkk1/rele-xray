@@ -5,6 +5,13 @@ and debug APKs for arm64-v8a, armeabi-v7a, and universal devices.
 
 Modern Android VPN client powered by **Xray-core** (`libXray`) and a custom **Rust TUN bridge** (`netstack-smoltcp` + `tun2`) with a **Material 3 Expressive** UI.
 
+## What's new in 0.15.0
+
+- The Servers screen opens with the provider list collapsed and the selected provider visible. Its card shows the last update, expiry, traffic usage and quota when the subscription supplies them. The card also offers one-tap refresh and opens the full provider list.
+- Local debug and signed release builds are available for both ARM architectures and as a universal APK.
+
+> Android Keystore and Room migration, VPN connections, and subscription refresh still need verification on a device for this build.
+
 ## Features
 
 - **Protocols:** VLESS (XTLS / Reality / XHTTP / Fragment), Hysteria2, JSON subscriptions, and routing balancers (`leastPing`, `leastLoad`, `roundRobin`, `random`).
@@ -18,10 +25,11 @@ Modern Android VPN client powered by **Xray-core** (`libXray`) and a custom **Ru
   - Home screen widget.
   - Built-in **SpeedTest** with measurement history and traffic statistics.
   - Import configs via `veyro://` deep links, clipboard, file, or QR code.
-- **Security:**
-  - SSRF and DNS-rebinding protection for subscription fetching.
-  - Cleartext HTTP disabled (`network_security_config.xml`), device HWID headers sent strictly over HTTPS.
-  - Local inbound ports strictly bound to `127.0.0.1`.
+- **Appearance:** System, light, dark, AMOLED and terminal themes; terminal OLED background; accent colors, fonts, panel blur and alternative colored R icons. The home screen can hide IP, connection time and GET ping.
+- **Network diagnostics:** TCP, ICMP, GET and HEAD latency checks; a mobile-network allowlist check comparing Russian and overseas domains. Optional GPS results include an offline approximate region, federal district and nearby populated place. The allowlist result is an inference, not confirmation of an operator policy.
+- **Subscriptions and identity:** Configurable refresh, ping and connect-on-open options, plus Happ/INCY-compatible headers and optional HWID transmission.
+- **Backup and transfer:** Password-encrypted server backup export and import, legacy JSON import, and portable settings transfer.
+- **Security work in progress:** HTTPS-only subscription fetching with address validation and a filtering Rust DNS resolver; Android Keystore-backed AES-GCM protection for selected Room fields and HWID; redacted diagnostic logs. Migration and compatibility require device testing before these changes are released.
 
 ## Tech Stack
 
@@ -42,8 +50,8 @@ Modern Android VPN client powered by **Xray-core** (`libXray`) and a custom **Ru
 # Run Rust core tests
 cd rust-core && cargo test
 
-# Build Release APK
-./gradlew assembleRelease
+# Build debug and release APKs
+./gradlew assembleDebug assembleRelease --no-daemon
 ```
 
-Release APKs are output to `app/build/outputs/apk/release/`.
+APKs are output to `app/build/outputs/apk/debug/` and `app/build/outputs/apk/release/`. Release signing requires the configured signing key.

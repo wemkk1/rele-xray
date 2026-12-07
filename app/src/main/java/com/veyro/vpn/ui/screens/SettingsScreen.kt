@@ -159,6 +159,7 @@ import com.veyro.vpn.domain.model.AppBlurMode
 import com.veyro.vpn.domain.model.AppFontStyle
 import com.veyro.vpn.domain.model.AppLanguage
 import com.veyro.vpn.domain.model.AppThemeMode
+import com.veyro.vpn.data.local.ProtectedServerBackup
 import com.veyro.vpn.domain.model.HttpPingMode
 import com.veyro.vpn.domain.model.PerAppMode
 import com.veyro.vpn.domain.model.PingMethod
@@ -2244,15 +2245,42 @@ private fun AboutSettingsPage(
 ) {
     val context = LocalContext.current
     val importScope = rememberCoroutineScope()
+    val russian = uiState.settings.language == AppLanguage.RU
+    var pendingPassword by remember { mutableStateOf<CharArray?>(null) }
+    var pendingBackup by remember { mutableStateOf<String?>(null) }
+    var requestExportPassword by remember { mutableStateOf(false) }
+    var backupPassword by remember { mutableStateOf("") }
+    fun backupMessage(ru: String, en: String) {
+        android.widget.Toast.makeText(context, if (russian) ru else en, android.widget.Toast.LENGTH_SHORT).show()
+    }
+    fun importServers(raw: String) {
+        onImportBackup(raw) { count ->
+            backupMessage("Импортировано серверов: $count", "Servers imported: $count")
+        }
+    }
     val exportLauncher = androidx.activity.compose.rememberLauncherForActivityResult(
-        androidx.activity.result.contract.ActivityResultContracts.CreateDocument("application/json")
+        androidx.activity.result.contract.ActivityResultContracts.CreateDocument("application/octet-stream")
     ) { uri ->
-        if (uri != null) {
-            runCatching {
-                context.contentResolver.openOutputStream(uri)?.use { out ->
-                    out.write(onExportBackup().toByteArray(Charsets.UTF_8))
+        val password = pendingPassword
+        pendingPassword = null
+        if (password != null) {
+            if (uri == null) password.fill('\u0000')
+            else importScope.launch {
+                try {
+                    withContext(Dispatchers.IO) {
+                        val file = ProtectedServerBackup.encrypt(onExportBackup(), password)
+                        checkNotNull(context.contentResolver.openOutputStream(uri)).use { out ->
+                            out.write(file.toByteArray(Charsets.UTF_8))
+                        }
+                    }
+                    backupMessage("Зашифрованная копия сохранена", "Encrypted backup saved")
+                } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                    throw cancelled
+                } catch (_: Exception) {
+                    backupMessage("Не удалось сохранить копию", "Could not save backup")
+                } finally {
+                    password.fill('\u0000')
                 }
-                android.widget.Toast.makeText(context, "Резервная копия сохранена", android.widget.Toast.LENGTH_SHORT).show()
             }
         }
     }
@@ -2263,18 +2291,59 @@ private fun AboutSettingsPage(
             importScope.launch {
                 val raw = withContext(Dispatchers.IO) {
                     runCatching {
-                        context.contentResolver.openInputStream(uri)?.use { it.readImportText(1_048_576) }
+                        context.contentResolver.openInputStream(uri)?.use { it.readImportText(ProtectedServerBackup.MAX_BYTES) }
                     }.getOrNull()
                 }
                 if (raw == null) {
                     android.widget.Toast.makeText(context, "Ошибка импорта: файл повреждён или слишком большой", android.widget.Toast.LENGTH_SHORT).show()
-                } else {
-                    onImportBackup(raw) { count ->
-                        android.widget.Toast.makeText(context, "Импортировано серверов: $count", android.widget.Toast.LENGTH_SHORT).show()
-                    }
-                }
+                } else if (raw.startsWith(ProtectedServerBackup.PREFIX)) {
+                    pendingBackup = raw
+                } else importServers(raw)
             }
         }
+    }
+    if (requestExportPassword || pendingBackup != null) {
+        val close = {
+            backupPassword = ""
+            requestExportPassword = false
+            pendingBackup = null
+        }
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = close,
+            title = { Text(if (russian) "Пароль резервной копии" else "Backup password") },
+            text = {
+                androidx.compose.material3.OutlinedTextField(
+                    value = backupPassword,
+                    onValueChange = { backupPassword = it.take(ProtectedServerBackup.MAX_PASSWORD) },
+                    singleLine = true,
+                    visualTransformation = androidx.compose.ui.text.input.PasswordVisualTransformation(),
+                    label = { Text(if (russian) "Не менее 12 символов" else "At least 12 characters") }
+                )
+            },
+            confirmButton = {
+                TextButton(enabled = backupPassword.length >= ProtectedServerBackup.MIN_PASSWORD, onClick = {
+                    val password = backupPassword.toCharArray()
+                    val encrypted = pendingBackup
+                    close()
+                    if (encrypted == null) {
+                        pendingPassword = password
+                        exportLauncher.launch("rele-backup.relebackup")
+                    } else importScope.launch {
+                        try {
+                            val plaintext = withContext(Dispatchers.IO) { ProtectedServerBackup.decrypt(encrypted, password) }
+                            importServers(plaintext)
+                        } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                            throw cancelled
+                        } catch (_: Exception) {
+                            backupMessage("Неверный пароль или файл повреждён", "Incorrect password or damaged backup")
+                        } finally {
+                            password.fill('\u0000')
+                        }
+                    }
+                }) { Text(if (russian) "Продолжить" else "Continue") }
+            },
+            dismissButton = { TextButton(onClick = close) { Text(if (russian) "Отмена" else "Cancel") } }
+        )
     }
     val strings = LocalStrings.current
     val coreStatusText = when (uiState.vpnStatus) {
@@ -2458,7 +2527,7 @@ private fun AboutSettingsPage(
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 Surface(
-                    onClick = { exportLauncher.launch("veyro-backup.json") },
+                    onClick = { requestExportPassword = true },
                     shape = RoundedCornerShape(6.dp),
                     color = MaterialTheme.colorScheme.surfaceContainerLow,
                     modifier = Modifier.weight(1f)

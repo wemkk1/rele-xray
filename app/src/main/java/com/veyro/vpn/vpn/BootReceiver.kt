@@ -18,6 +18,7 @@ class BootReceiver : BroadcastReceiver() {
         CoroutineScope(Dispatchers.IO).launch {
             try {
                 val app = context.applicationContext as? VeyroApplication ?: return@launch
+                if (!app.protectedStorageReady.await()) return@launch
                 val settings = app.repository.getSettings()
                 if (!settings.autoConnectOnBoot) return@launch
                 if (VpnService.prepare(context) != null) return@launch

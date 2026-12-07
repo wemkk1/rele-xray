@@ -2,15 +2,17 @@ package com.veyro.vpn
 
 import android.app.Application
 import android.system.Os
-import android.system.OsConstants
 import com.veyro.vpn.data.local.PreferencesManager
 import com.veyro.vpn.data.local.VeyroDatabase
 import com.veyro.vpn.data.repository.VeyroRepository
 import com.veyro.vpn.sync.SubscriptionSyncScheduler
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import java.io.File
 
@@ -26,6 +28,18 @@ class VeyroApplication : Application() {
         private set
 
     private val appScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    internal val protectedStorageReady = appScope.async(start = CoroutineStart.LAZY) {
+        try {
+            database.veyroDao().getAllSubscriptions()
+            database.veyroDao().getAllServers()
+            preferencesManager.settings.first()
+            true
+        } catch (cancelled: kotlinx.coroutines.CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            false
+        }
+    }
 
     override fun onCreate() {
         super.onCreate()
@@ -36,18 +50,7 @@ class VeyroApplication : Application() {
             File(filesDir, "config.json").delete()
             filesDir.listFiles { _, name -> name.startsWith("probe_") && name.endsWith(".json") }
                 ?.forEach { it.delete() }
-            val errLog = File(filesDir, "xray_stderr.log")
-            if (BuildConfig.DEBUG) {
-                val pfd = Os.open(
-                    errLog.absolutePath,
-                    OsConstants.O_WRONLY or OsConstants.O_CREAT or OsConstants.O_TRUNC,
-                    0b110_100_000
-                )
-                Os.dup2(pfd, OsConstants.STDERR_FILENO)
-                Os.close(pfd)
-            } else {
-                errLog.delete()
-            }
+            File(filesDir, "xray_stderr.log").delete()
         }
 
         database = VeyroDatabase.getInstance(this)
@@ -56,6 +59,7 @@ class VeyroApplication : Application() {
 
         appScope.launch {
             copyAssetsIfNeeded()
+            if (!protectedStorageReady.await()) return@launch
             repository.observeSubscriptions()
                 .distinctUntilChanged()
                 .collect { subs ->

@@ -99,7 +99,7 @@ class VeyroVpnService : VpnService() {
 
             ACTION_CONNECT, null -> {
                 val requestedServerId = intent?.getStringExtra(EXTRA_SERVER_ID)
-                AppLogBuffer.log("VPN", "Connect requested (serverId=${requestedServerId ?: "selected"})")
+                AppLogBuffer.log("VPN", "Connect requested")
                 startForegroundCompat(buildNotification("Rele", "...", "Отключить"))
                 val previousJob = connectJob
                 connectJob = serviceScope.launch {
@@ -126,6 +126,15 @@ class VeyroVpnService : VpnService() {
 
     private suspend fun connectInternal(requestedServerId: String?) = tunnelMutex.withLock {
         val app = application as VeyroApplication
+        if (!app.protectedStorageReady.await()) {
+            VpnStateHolder.setDisconnected(
+                if (java.util.Locale.getDefault().language == "ru") "Не удалось открыть защищённое хранилище"
+                else "Secure storage could not be opened"
+            )
+            updateWidgetSafe()
+            stopSelf()
+            return
+        }
         app.copyAssetsIfNeeded()
 
         val settings = app.repository.getSettings()
@@ -300,7 +309,7 @@ class VeyroVpnService : VpnService() {
         } catch (e: Exception) {
             Log.e(TAG, "Failed to start Xray VPN: ${e.javaClass.simpleName}")
             stopTunnelOnly()
-            VpnStateHolder.setDisconnected(e.message ?: "Xray start error")
+            VpnStateHolder.setDisconnected(e.message?.let(AppLogBuffer::redact) ?: "Xray start error")
             updateWidgetSafe()
             stopForeground(STOP_FOREGROUND_REMOVE)
             stopSelf()

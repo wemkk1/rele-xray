@@ -502,6 +502,9 @@ fn patch_raw_xray_json_for_android(
     include_full_services: bool,
     routing_opts: RoutingOptions,
 ) -> Result<String> {
+    if raw_json.len() > 512 * 1024 {
+        return Err(anyhow!("Raw Xray configuration exceeds 512 KiB"));
+    }
     let mut root: Value = serde_json::from_str(raw_json)?;
     let obj = root
         .as_object_mut()

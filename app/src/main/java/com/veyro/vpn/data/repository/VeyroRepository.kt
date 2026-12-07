@@ -7,6 +7,7 @@ import com.veyro.vpn.data.local.PreferencesManager
 import com.veyro.vpn.data.local.dao.VeyroDao
 import com.veyro.vpn.data.local.entity.ServerEntity
 import com.veyro.vpn.data.local.entity.SubscriptionEntity
+import com.veyro.vpn.data.local.subscriptionDisplayHost
 import com.veyro.vpn.domain.model.AppAccentColor
 import com.veyro.vpn.domain.model.AppBlurMode
 import com.veyro.vpn.domain.model.AppFontStyle
@@ -177,7 +178,6 @@ class VeyroRepository(
     suspend fun addSubscription(name: String, url: String): Result<Int> = withContext(Dispatchers.IO) {
         runCatching {
             val cleanUrl = url.trim()
-            validateSubscriptionUrl(cleanUrl)
             val subId = UUID.randomUUID().toString()
             val rawJson = fetchSubscriptionWithDeviceHeaders(cleanUrl, timeoutSec = 15)
             val payload = decodePayloadJson(rawJson, subId)
@@ -185,7 +185,7 @@ class VeyroRepository(
 
             val resolvedTitle = name.trim().ifEmpty {
                 payload.title?.trim()?.ifEmpty { null } ?: cleanUrl
-            }
+            }.let { if (it == cleanUrl) subscriptionDisplayHost(cleanUrl) else it }
 
             val subEntity = SubscriptionEntity(
                 id = subId,
@@ -635,26 +635,26 @@ class VeyroRepository(
     suspend fun setUserAgent(userAgent: String) = prefs.setUserAgent(userAgent)
 
     private fun validateSubscriptionUrl(rawUrl: String) {
-        require(!rawUrl.any { it.isISOControl() || it.isWhitespace() }) {
+        require(rawUrl.length <= 8192 && !rawUrl.any { it.isISOControl() || it.isWhitespace() }) {
             "Invalid characters in subscription URL"
         }
         val parsed = runCatching { java.net.URI(rawUrl) }.getOrNull()
             ?: throw IllegalArgumentException("Invalid subscription URL")
         val scheme = parsed.scheme?.lowercase()
-        require(scheme == "http" || scheme == "https") {
-            "URL must start with http:// or https://"
+        require(scheme == "https") {
+            "Subscription URL must use HTTPS"
         }
         require(parsed.userInfo.isNullOrEmpty()) {
             "Credentials in subscription URL are not allowed"
         }
-        val host = parsed.host?.trim()?.lowercase()?.removePrefix("[")?.removeSuffix("]")
+        val host = parsed.host?.trim()?.lowercase()?.removePrefix("[")?.removeSuffix("]")?.trimEnd('.')
         require(!host.isNullOrBlank()) { "Subscription URL is missing a host" }
         val isDisallowedName = host == "localhost" ||
             host.endsWith(".localhost") ||
             host.endsWith(".local") ||
             host.endsWith(".internal") ||
             host.contains("::ffff:")
-        require(!isDisallowedName) { "Disallowed subscription host: $host" }
+        require(!isDisallowedName) { "Disallowed subscription host" }
 
         val resolved = runCatching { java.net.InetAddress.getAllByName(host) }.getOrNull()
         if (resolved != null) {
@@ -691,6 +691,7 @@ class VeyroRepository(
         url: String,
         timeoutSec: Int = 15
     ): String {
+        validateSubscriptionUrl(url)
         val currentSettings = getSettings()
         fun sanitizeHeader(value: String): String =
             value.replace("\r", "").replace("\n", "").filter { !it.isISOControl() }.trim().take(64)

@@ -79,12 +79,21 @@ fn is_disallowed_ip(ip: IpAddr) -> bool {
                 || v4.is_documentation()
                 || is_cgnat
                 || is_benchmark
+                || oct[0] == 0
+                || oct[0] >= 240
+                || (oct[0] == 192 && oct[1] == 0 && oct[2] == 0)
         }
         IpAddr::V6(v6) => {
-            if let Some(mapped) = v6.to_ipv4_mapped() {
+            if let Some(mapped) = v6.to_ipv4() {
                 return is_disallowed_ip(IpAddr::V4(mapped));
             }
             let seg = v6.segments();
+            if seg[..6] == [0x64, 0xff9b, 0, 0, 0, 0] {
+                let bytes = v6.octets();
+                return is_disallowed_ip(IpAddr::V4(std::net::Ipv4Addr::new(
+                    bytes[12], bytes[13], bytes[14], bytes[15],
+                )));
+            }
             let is_ula = (seg[0] & 0xfe00) == 0xfc00;
             let is_unicast_link_local = (seg[0] & 0xffc0) == 0xfe80;
             v6.is_loopback()
@@ -92,14 +101,17 @@ fn is_disallowed_ip(ip: IpAddr) -> bool {
                 || v6.is_multicast()
                 || is_ula
                 || is_unicast_link_local
+                || (seg[0] == 0x2001 && seg[1] == 0x0db8)
+                || (seg[0] == 0x64 && seg[1] == 0xff9b && seg[2] == 1)
+                || seg[0] == 0x2002
+                || (seg[0] & 0xffc0 == 0xfec0)
         }
     }
 }
 
 pub(crate) fn is_disallowed_subscription_host(url: &Url) -> bool {
-    match url.scheme() {
-        "http" | "https" => {}
-        _ => return true,
+    if url.scheme() != "https" || url.as_str().len() > 8192 {
+        return true;
     }
     if !url.username().is_empty() || url.password().is_some() {
         return true;
@@ -107,7 +119,7 @@ pub(crate) fn is_disallowed_subscription_host(url: &Url) -> bool {
     let Some(host) = url.host_str() else {
         return true;
     };
-    let lower = host.to_ascii_lowercase();
+    let lower = host.trim_end_matches('.').to_ascii_lowercase();
     if lower == "localhost"
         || lower.ends_with(".localhost")
         || lower.ends_with(".local")
@@ -138,12 +150,7 @@ impl Resolve for SafeDnsResolver {
             .map_err(|e| Box::new(e) as Box<dyn std::error::Error + Send + Sync>)?
             .map_err(|e| Box::new(e) as Box<dyn std::error::Error + Send + Sync>)?;
 
-            let safe_addrs: Vec<SocketAddr> = addrs
-                .into_iter()
-                .filter(|sa| !is_disallowed_ip(sa.ip()))
-                .collect();
-
-            if safe_addrs.is_empty() {
+            if addrs.is_empty() || addrs.iter().any(|addr| is_disallowed_ip(addr.ip())) {
                 return Err(Box::new(std::io::Error::new(
                     std::io::ErrorKind::PermissionDenied,
                     "Blocked unsafe or private resolved IP address",
@@ -151,7 +158,7 @@ impl Resolve for SafeDnsResolver {
                     as Box<dyn std::error::Error + Send + Sync>);
             }
 
-            let iter: Addrs = Box::new(safe_addrs.into_iter());
+            let iter: Addrs = Box::new(addrs.into_iter());
             Ok(iter)
         })
     }
@@ -213,6 +220,9 @@ pub extern "system" fn Java_com_veyro_vpn_native_VeyroCore_buildXrayConfig(
     api_port: jint,
 ) -> jni::sys::jstring {
     let server_str: String = env.get_string(&server_json).map(Into::into).unwrap_or_default();
+    if server_str.len() > MAX_SUBSCRIPTION_BYTES {
+        return safe_new_jstring(&mut env, "");
+    }
     let Ok(server) = serde_json::from_str::<ServerConfig>(&server_str) else {
         return safe_new_jstring(&mut env, "");
     };
@@ -238,6 +248,9 @@ pub extern "system" fn Java_com_veyro_vpn_native_VeyroCore_buildXrayConfigWithRo
     block_ads: jboolean,
 ) -> jni::sys::jstring {
     let server_str: String = env.get_string(&server_json).map(Into::into).unwrap_or_default();
+    if server_str.len() > MAX_SUBSCRIPTION_BYTES {
+        return safe_new_jstring(&mut env, "");
+    }
     let Ok(server) = serde_json::from_str::<ServerConfig>(&server_str) else {
         return safe_new_jstring(&mut env, "");
     };
@@ -261,6 +274,9 @@ pub extern "system" fn Java_com_veyro_vpn_native_VeyroCore_buildXrayPingConfig(
     server_json: JString,
 ) -> jni::sys::jstring {
     let server_str: String = env.get_string(&server_json).map(Into::into).unwrap_or_default();
+    if server_str.len() > MAX_SUBSCRIPTION_BYTES {
+        return safe_new_jstring(&mut env, "");
+    }
     let Ok(server) = serde_json::from_str::<ServerConfig>(&server_str) else {
         return safe_new_jstring(&mut env, "");
     };
@@ -275,6 +291,9 @@ pub extern "system" fn Java_com_veyro_vpn_native_VeyroCore_buildXrayOutboundPing
     server_json: JString,
 ) -> jni::sys::jstring {
     let server_str: String = env.get_string(&server_json).map(Into::into).unwrap_or_default();
+    if server_str.len() > MAX_SUBSCRIPTION_BYTES {
+        return safe_new_jstring(&mut env, "");
+    }
     let Ok(server) = serde_json::from_str::<ServerConfig>(&server_str) else {
         return safe_new_jstring(&mut env, "");
     };
@@ -291,6 +310,9 @@ pub extern "system" fn Java_com_veyro_vpn_native_VeyroCore_buildXrayMultiProbeCo
 ) -> jni::sys::jstring {
     let servers_str: String = env.get_string(&servers_json).map(Into::into).unwrap_or_default();
     let ports_str: String = env.get_string(&ports_json).map(Into::into).unwrap_or_default();
+    if servers_str.len() > MAX_SUBSCRIPTION_BYTES || ports_str.len() > 32_768 {
+        return safe_new_jstring(&mut env, "");
+    }
     let Ok(servers) = serde_json::from_str::<Vec<ServerConfig>>(&servers_str) else {
         return safe_new_jstring(&mut env, "");
     };
@@ -314,6 +336,9 @@ pub extern "system" fn Java_com_veyro_vpn_native_VeyroCore_buildXrayBalancerConf
     api_port: jint,
 ) -> jni::sys::jstring {
     let members_str: String = env.get_string(&members_json).map(Into::into).unwrap_or_default();
+    if members_str.len() > MAX_SUBSCRIPTION_BYTES {
+        return safe_new_jstring(&mut env, "");
+    }
     let Ok(members) = serde_json::from_str::<Vec<ServerConfig>>(&members_str) else {
         return safe_new_jstring(&mut env, "");
     };
@@ -357,6 +382,9 @@ pub extern "system" fn Java_com_veyro_vpn_native_VeyroCore_buildXrayBalancerConf
     block_ads: jboolean,
 ) -> jni::sys::jstring {
     let members_str: String = env.get_string(&members_json).map(Into::into).unwrap_or_default();
+    if members_str.len() > MAX_SUBSCRIPTION_BYTES {
+        return safe_new_jstring(&mut env, "");
+    }
     let Ok(members) = serde_json::from_str::<Vec<ServerConfig>>(&members_str) else {
         return safe_new_jstring(&mut env, "");
     };
@@ -473,6 +501,9 @@ pub extern "system" fn Java_com_veyro_vpn_native_VeyroCore_fetchAndParseSubscrip
         });
 
         let client = reqwest::Client::builder()
+            .no_proxy()
+            .https_only(true)
+            .connect_timeout(Duration::from_secs(req_timeout_secs.min(8)))
             .timeout(Duration::from_secs(req_timeout_secs))
             .redirect(redirect_policy)
             .dns_resolver(Arc::new(SafeDnsResolver))
@@ -589,7 +620,7 @@ pub extern "system" fn Java_com_veyro_vpn_native_VeyroCore_fetchAndParseSubscrip
                 Err(orig) => orig.to_string(),
             };
             #[cfg(debug_assertions)]
-            log::error!("fetchAndParseSubscription failed: {safe_msg}");
+            log::error!("Subscription retrieval failed");
             let err_json = serde_json::json!({ "error": safe_msg }).to_string();
             safe_new_jstring(&mut env, &err_json)
         }
@@ -905,4 +936,50 @@ pub extern "system" fn Java_com_veyro_vpn_native_VeyroCore_getTrafficStats(
     let data = [rx as jlong, tx as jlong];
     let _ = env.set_long_array_region(&arr, 0, &data);
     arr.into_raw()
+}
+
+#[cfg(test)]
+mod subscription_security_tests {
+    use super::*;
+
+    #[test]
+    fn subscription_url_policy_rejects_cleartext_and_private_destinations() {
+        for value in [
+            "http://example.org/",
+            "https://localhost./",
+            "https://127.0.0.1/",
+            "https://[::ffff:10.1.2.3]/",
+            "https://[64:ff9b::a01:203]/",
+            "https://240.0.0.1/",
+            "https://name:secret@example.org/",
+        ] {
+            assert!(is_disallowed_subscription_host(&Url::parse(value).unwrap()));
+        }
+        assert!(!is_disallowed_subscription_host(&Url::parse("https://example.org/sub").unwrap()));
+        assert!(!is_disallowed_subscription_host(&Url::parse("https://1.1.1.1/sub").unwrap()));
+    }
+
+    #[test]
+    fn incomplete_share_links_are_rejected() {
+        for value in ["vless://", "vless://@example.org:443", "hysteria2://", "hy2://@example.org:443", "https🙂пример"] {
+            assert!(crate::parser::parse_share_uri(value).is_none());
+        }
+    }
+
+    #[test]
+    fn parser_handles_mutated_utf8_and_delimiters() {
+        let alphabet = ['a', 'я', '🙂', '@', '%', '/', ':', '#', '?', '[', '}', '\n'];
+        let mut state = 0x6a09e667u32;
+        for prefix in ["", "vless://", "hy2://", "{", "["] {
+            for length in 0..128 {
+                let mut input = prefix.to_owned();
+                for _ in 0..length {
+                    state = state.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
+                    input.push(alphabet[(state >> 16) as usize % alphabet.len()]);
+                }
+                let _ = crate::parser::parse_subscription_payload(&input);
+                let _ = crate::parser::parse_share_uri(&input);
+            }
+        }
+    }
 }

@@ -133,7 +133,7 @@ data class AppSettings(
     val blurPercent: Int = 60,
     val userAgent: String = "Happ/4.13.0/Android",
     val spooferMode: SpooferMode = SpooferMode.HAPP,
-    val sendHwid: Boolean = true,
+    val sendHwid: Boolean = false,
     val spoofAppVersion: String = "4.13.0",
     val spoofLang: String = "ru",
     val spoofOs: String = "Android",

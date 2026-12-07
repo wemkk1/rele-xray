@@ -1,0 +1,27 @@
+name: Dependency security
+on:
+  pull_request:
+  push:
+    branches: [main]
+  schedule:
+    - cron: "31 5 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  dependencies:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+      - name: Verify the recorded libXray archive digest
+        run: sha256sum --check app/libs/libXray.aar.sha256
+      - name: Check resolved Android and Rust dependencies
+        shell: bash
+        run: |
+          export JAVA_HOME="$JAVA_HOME_17_X64"
+          bash ./gradlew :app:dependencies --configuration releaseRuntimeClasspath --console=plain --no-daemon | python3 scripts/check_dependencies.py

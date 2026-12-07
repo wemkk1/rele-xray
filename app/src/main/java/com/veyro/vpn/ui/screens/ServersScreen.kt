@@ -50,6 +50,7 @@ import androidx.compose.material.icons.automirrored.rounded.Sort
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.Cloud
 import androidx.compose.material.icons.rounded.Code
 import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.NetworkCheck
@@ -88,6 +89,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
@@ -106,7 +108,6 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalClipboardManager
-import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -162,13 +163,43 @@ fun ServersScreen(
 ) {
     val strings = LocalStrings.current
     val clipboardManager = LocalClipboardManager.current
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val russian = uiState.settings.language == com.veyro.vpn.domain.model.AppLanguage.RU
+    var pendingSensitiveCopy by remember { mutableStateOf<Pair<String, Boolean>?>(null) }
 
-    var subsSectionExpanded by rememberSaveable { mutableStateOf(true) }
+    var subsSectionExpanded by rememberSaveable { mutableStateOf(false) }
     var showAddControls by rememberSaveable { mutableStateOf(false) }
     var showAnnounce by rememberSaveable { mutableStateOf(false) }
     var showXrayJson by rememberSaveable { mutableStateOf(false) }
     var xrayJsonPreview by remember { mutableStateOf<String?>(null) }
     var jsonCopied by remember { mutableStateOf(false) }
+    pendingSensitiveCopy?.let { (text, isJson) ->
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = { pendingSensitiveCopy = null },
+            title = { Text(if (russian) "Копировать секретные данные?" else "Copy sensitive data?") },
+            text = { Text(if (russian) {
+                "Ссылка или конфигурация может содержать пароль, ключ или токен доступа."
+            } else {
+                "The link or configuration may contain a password, key or access token."
+            }) },
+            confirmButton = {
+                androidx.compose.material3.TextButton(onClick = {
+                    val clip = android.content.ClipData.newPlainText("Rele", text)
+                    clip.description.extras = android.os.PersistableBundle().apply {
+                        putBoolean("android.content.extra.IS_SENSITIVE", true)
+                    }
+                    context.getSystemService(android.content.ClipboardManager::class.java)?.setPrimaryClip(clip)
+                    pendingSensitiveCopy = null
+                    if (isJson) jsonCopied = true
+                }) { Text(if (russian) "Копировать" else "Copy") }
+            },
+            dismissButton = {
+                androidx.compose.material3.TextButton(onClick = { pendingSensitiveCopy = null }) {
+                    Text(if (russian) "Отмена" else "Cancel")
+                }
+            }
+        )
+    }
     var sortMode by rememberSaveable { mutableStateOf(ServerSortMode.CONFIG) }
     var activeSubId by rememberSaveable { mutableStateOf<String?>(null) }
     var linkDraft by remember { mutableStateOf("") }
@@ -225,6 +256,33 @@ fun ServersScreen(
         label = "subsSectionChevron"
     )
 
+    val subscriptionCard: @Composable (Subscription, Boolean) -> Unit = { sub, isActive ->
+        SubscriptionStackCard(
+            subscription = sub,
+            shape = RoundedCornerShape(if (isActive) 22.dp else 14.dp),
+            serverCount = if (isActive) displayedServers.size else uiState.servers.count { it.subscriptionId == sub.id },
+            isActive = isActive,
+            chevronRotation = chevronRotation,
+            isRefreshing = sub.id in uiState.refreshingSubscriptionIds,
+            isSettingsOpen = subSettingsOpenMap.getOrDefault(sub.id, false),
+            onClick = {
+                if (!isActive) activeSubId = sub.id
+                subsSectionExpanded = isActive && !subsSectionExpanded
+            },
+            onRefresh = { onRefreshSubscription(sub.id) },
+            onTogglePin = { onTogglePinSubscription(sub.id) },
+            onToggleSettings = {
+                subSettingsOpenMap[sub.id] = !subSettingsOpenMap.getOrDefault(sub.id, false)
+            },
+            onCopyUrl = { pendingSensitiveCopy = sub.url to false },
+            onSaveSettings = { bg, openUpd, openPing, openConn, timeout ->
+                subSettingsOpenMap[sub.id] = false
+                onUpdateSubscriptionSettings(sub.id, bg, openUpd, openPing, openConn, timeout)
+            },
+            onDelete = { onDeleteSubscription(sub.id) }
+        )
+    }
+
     Column(
         modifier = modifier
             .fillMaxSize()
@@ -256,132 +314,32 @@ fun ServersScreen(
                 }
             }
 
-            // Top Header: Ваши подписки (grouped M3E style matching photos 4 & 5)
             item(key = "subs_header") {
-                val activeRefreshing = activeSub != null && activeSub.id in uiState.refreshingSubscriptionIds
-                val headerShape = if (subsSectionExpanded) {
-                    RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp, bottomStart = 6.dp, bottomEnd = 6.dp)
+                if (activeSub != null) {
+                    key(activeSub.id) { subscriptionCard(activeSub, true) }
                 } else {
-                    RoundedCornerShape(22.dp)
-                }
-                Surface(
-                    onClick = { subsSectionExpanded = !subsSectionExpanded },
-                    shape = headerShape,
-                    color = MaterialTheme.colorScheme.surfaceContainerLow,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .animateContentSize(spring(stiffness = Spring.StiffnessMediumLow))
-                ) {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 16.dp, vertical = 14.dp)
+                    Surface(
+                        onClick = { subsSectionExpanded = !subsSectionExpanded },
+                        shape = RoundedCornerShape(22.dp),
+                        color = MaterialTheme.colorScheme.surfaceContainerLow,
+                        modifier = Modifier.fillMaxWidth()
                     ) {
                         Row(
-                            modifier = Modifier.fillMaxWidth(),
+                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Box(
-                                contentAlignment = Alignment.Center,
-                                modifier = Modifier
-                                    .size(40.dp)
-                                    .clip(RoundedCornerShape(12.dp))
-                                    .background(MaterialTheme.colorScheme.surfaceContainerHigh)
-                            ) {
-                                Icon(
-                                    imageVector = if (!subsSectionExpanded && activeSub != null) Icons.Rounded.Storage else Icons.Rounded.Inventory2,
-                                    contentDescription = null,
-                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    modifier = Modifier.size(20.dp)
-                                )
-                            }
-                            Spacer(Modifier.width(14.dp))
-                            Column(modifier = Modifier.weight(1f)) {
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.SpaceBetween,
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    Text(
-                                        text = if (!subsSectionExpanded && activeSub != null) activeSub.name else strings.yourSubscriptionsTitle,
-                                        style = MaterialTheme.typography.titleMedium,
-                                        fontWeight = FontWeight.Medium,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis,
-                                        modifier = Modifier.weight(1f)
-                                    )
-                                    if (!subsSectionExpanded && activeSub != null) {
-                                        val timeFmt = remember { SimpleDateFormat("HH:mm", Locale.getDefault()) }
-                                        Text(
-                                            text = String.format(
-                                                Locale.getDefault(),
-                                                strings.updatedAtFmt,
-                                                timeFmt.format(Date(activeSub.lastUpdated))
-                                            ),
-                                            style = MaterialTheme.typography.labelMedium,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                            maxLines = 1
-                                        )
-                                    }
-                                }
-                                if (!subsSectionExpanded && activeSub != null) {
-                                    val count = uiState.servers.count { it.subscriptionId == activeSub.id }
-                                    val summary = if (activeSub.usedTrafficBytes != null || activeSub.totalTrafficBytes != null) {
-                                        val used = formatTrafficPrecise(activeSub.usedTrafficBytes ?: 0L)
-                                        val tot = activeSub.totalTrafficBytes?.takeIf { it > 0L }?.let { formatTrafficPrecise(it) }
-                                            ?: strings.unlimitedLabel
-                                        "$used / $tot"
-                                    } else {
-                                        "$count ${strings.serversCountShort}"
-                                    }
-                                    Text(
-                                        text = summary,
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
-                                }
-                            }
-                            if (subsSectionExpanded) {
-                                Icon(
-                                    imageVector = Icons.Rounded.KeyboardArrowDown,
-                                    contentDescription = null,
-                                    modifier = Modifier
-                                        .size(22.dp)
-                                        .rotate(chevronRotation)
-                                )
-                            }
-                        }
-
-                        AnimatedVisibility(
-                            visible = !subsSectionExpanded && activeSub != null && !activeSub.isLocal,
-                            enter = expandVertically(spring(stiffness = Spring.StiffnessMediumLow)) + fadeIn(tween(120)),
-                            exit = shrinkVertically(spring(stiffness = Spring.StiffnessMediumLow)) + fadeOut(tween(100))
-                        ) {
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(top = 10.dp),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                if (activeSub != null) {
-                                    AnimatedRefreshIconButton(
-                                        isRefreshing = activeRefreshing,
-                                        onClick = { onRefreshSubscription(activeSub.id) },
-                                        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-                                        contentColor = MaterialTheme.colorScheme.onSurface
-                                    )
-                                }
-                                Icon(
-                                    imageVector = Icons.Rounded.KeyboardArrowDown,
-                                    contentDescription = null,
-                                    modifier = Modifier
-                                        .size(22.dp)
-                                        .rotate(chevronRotation)
-                                )
-                            }
+                            Icon(Icons.Rounded.Inventory2, contentDescription = null)
+                            Text(
+                                strings.yourSubscriptionsTitle,
+                                style = MaterialTheme.typography.titleMedium,
+                                modifier = Modifier.weight(1f)
+                            )
+                            Icon(
+                                Icons.Rounded.KeyboardArrowDown,
+                                contentDescription = null,
+                                modifier = Modifier.rotate(chevronRotation)
+                            )
                         }
                     }
                 }
@@ -409,33 +367,9 @@ fun ServersScreen(
                         modifier = Modifier.padding(top = 3.dp)
                     ) {
                         uiState.subscriptions.forEach { sub ->
-                            val count = uiState.servers.count { it.subscriptionId == sub.id }
-                            SubscriptionStackCard(
-                                subscription = sub,
-                                shape = RoundedCornerShape(6.dp),
-                                serverCount = count,
-                                isActive = sub.id == activeSub?.id,
-                                isTunnelActive = uiState.vpnStatus != VpnStatus.DISCONNECTED,
-                                isRefreshing = sub.id in uiState.refreshingSubscriptionIds,
-                                isSettingsOpen = subSettingsOpenMap.getOrDefault(sub.id, false),
-                                onSelect = { activeSubId = sub.id },
-                                onRefresh = { onRefreshSubscription(sub.id) },
-                                onTogglePin = { onTogglePinSubscription(sub.id) },
-                                onToggleSettings = {
-                                    val prev = subSettingsOpenMap.getOrDefault(sub.id, false)
-                                    subSettingsOpenMap[sub.id] = !prev
-                                },
-                                onCopyUrl = {
-                                    if (sub.url.isNotBlank()) {
-                                        clipboardManager.setText(AnnotatedString(sub.url))
-                                    }
-                                },
-                                onSaveSettings = { bg, openUpd, openPing, openConn, timeout ->
-                                    subSettingsOpenMap[sub.id] = false
-                                    onUpdateSubscriptionSettings(sub.id, bg, openUpd, openPing, openConn, timeout)
-                                },
-                                onDelete = { onDeleteSubscription(sub.id) }
-                            )
+                            if (sub.id != activeSub?.id) {
+                                key(sub.id) { subscriptionCard(sub, false) }
+                            }
                         }
 
                         // Single "Добавить подписку или конфиг" button -> smoothly animates into URL + File + QR
@@ -888,8 +822,7 @@ fun ServersScreen(
                                         Spacer(Modifier.width(8.dp))
                                         Surface(
                                             onClick = {
-                                                clipboardManager.setText(AnnotatedString(jsonText))
-                                                jsonCopied = true
+                                                pendingSensitiveCopy = jsonText to true
                                             },
                                             shape = CircleShape,
                                             color = if (jsonCopied) {
@@ -1004,13 +937,13 @@ fun ServersScreen(
 @Composable
 private fun SubscriptionStackCard(
     subscription: Subscription,
-    shape: RoundedCornerShape = RoundedCornerShape(6.dp),
+    shape: RoundedCornerShape,
     serverCount: Int,
     isActive: Boolean,
-    isTunnelActive: Boolean,
+    chevronRotation: Float,
     isRefreshing: Boolean,
     isSettingsOpen: Boolean,
-    onSelect: () -> Unit,
+    onClick: () -> Unit,
     onRefresh: () -> Unit,
     onTogglePin: () -> Unit,
     onToggleSettings: () -> Unit,
@@ -1073,36 +1006,6 @@ private fun SubscriptionStackCard(
         if (total > 0L) (used.toFloat() / total.toFloat()).coerceIn(0f, 1f) else 1f
     }
 
-    val iconDepth by animateFloatAsState(
-        targetValue = if (isActive) 0.055f else 0f,
-        animationSpec = spring(dampingRatio = 0.62f, stiffness = Spring.StiffnessMediumLow),
-        label = "subBadgeDepth"
-    )
-    val iconRotation by animateFloatAsState(
-        targetValue = if (isActive) 20f else 0f,
-        animationSpec = spring(dampingRatio = 0.72f, stiffness = Spring.StiffnessLow),
-        label = "subBadgeRotation"
-    )
-    val iconScale by animateFloatAsState(
-        targetValue = if (isActive) 1.0f else 0.94f,
-        animationSpec = spring(dampingRatio = 0.6f, stiffness = Spring.StiffnessMediumLow),
-        label = "subBadgeScale"
-    )
-    val iconContinuousSpin = if (isActive && isTunnelActive) {
-        rememberInfiniteTransition(label = "subSpin").animateFloat(
-            initialValue = 0f,
-            targetValue = 360f,
-            animationSpec = infiniteRepeatable(
-                animation = tween(durationMillis = 24000, easing = LinearEasing),
-                repeatMode = RepeatMode.Restart
-            ),
-            label = "subSpinAngle"
-        ).value
-    } else 0f
-    val iconShape = remember(iconDepth) {
-        if (iconDepth > 0.002f) ScallopedCookieShape(9, iconDepth) else CircleShape
-    }
-
     Surface(
         shape = shape,
         color = cardBg,
@@ -1110,7 +1013,7 @@ private fun SubscriptionStackCard(
             .fillMaxWidth()
             .clip(shape)
             .combinedClickable(
-                onClick = onSelect,
+                onClick = onClick,
                 onLongClick = { menuExpanded = true }
             )
             .animateContentSize(spring(stiffness = Spring.StiffnessMediumLow))
@@ -1120,35 +1023,41 @@ private fun SubscriptionStackCard(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Box(
-                    contentAlignment = Alignment.Center,
-                    modifier = Modifier
-                        .size(44.dp)
-                        .clip(RoundedCornerShape(14.dp))
-                        .background(
-                            if (isActive) {
-                                MaterialTheme.colorScheme.primary
-                            } else {
-                                MaterialTheme.colorScheme.surfaceContainerHigh
-                            }
-                        )
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
-                    if (isRefreshing) {
-                        CircularProgressIndicator(
-                            modifier = Modifier.size(20.dp),
-                            strokeWidth = 2.dp,
-                            color = if (isActive) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.primary
-                        )
-                    } else {
-                        Icon(
-                            imageVector = Icons.Rounded.Storage,
-                            contentDescription = null,
-                            tint = if (isActive) {
-                                MaterialTheme.colorScheme.onPrimary
-                            } else {
-                                MaterialTheme.colorScheme.primary
-                            },
-                            modifier = Modifier.size(22.dp)
+                    Box(
+                        contentAlignment = Alignment.Center,
+                        modifier = Modifier
+                            .size(44.dp)
+                            .clip(RoundedCornerShape(14.dp))
+                            .background(
+                                if (isActive) MaterialTheme.colorScheme.primary
+                                else MaterialTheme.colorScheme.surfaceContainerHigh
+                            )
+                    ) {
+                        if (!isActive && isRefreshing) {
+                            CircularProgressIndicator(
+                                modifier = Modifier.size(20.dp),
+                                strokeWidth = 2.dp
+                            )
+                        } else {
+                            Icon(
+                                imageVector = if (subscription.isLocal) Icons.Rounded.Storage else Icons.Rounded.Cloud,
+                                contentDescription = null,
+                                tint = if (isActive) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(22.dp)
+                            )
+                        }
+                    }
+                    if (isActive && !subscription.isLocal) {
+                        AnimatedRefreshIconButton(
+                            isRefreshing = isRefreshing,
+                            onClick = onRefresh,
+                            containerColor = titleColor.copy(alpha = 0.12f),
+                            contentColor = titleColor,
+                            size = 48.dp
                         )
                     }
                 }
@@ -1183,20 +1092,22 @@ private fun SubscriptionStackCard(
                                 overflow = TextOverflow.Ellipsis
                             )
                         }
-                        Spacer(Modifier.width(8.dp))
-                        Text(
-                            text = String.format(
-                                Locale.getDefault(),
-                                strings.updatedAtFmt,
-                                timeFormat.format(Date(subscription.lastUpdated))
-                            ),
-                            style = MaterialTheme.typography.labelMedium,
-                            color = subColor,
-                            maxLines = 1
-                        )
+                        if (!subscription.isLocal && subscription.lastUpdated > 0L) {
+                            Spacer(Modifier.width(8.dp))
+                            Text(
+                                text = String.format(
+                                    Locale.getDefault(),
+                                    strings.updatedAtFmt,
+                                    timeFormat.format(Date(subscription.lastUpdated))
+                                ),
+                                style = MaterialTheme.typography.labelMedium,
+                                color = subColor,
+                                maxLines = 1
+                            )
+                        }
                     }
-                    val hasFiniteTraffic = (subscription.totalTrafficBytes ?: 0L) > 0L
-                    if (isActive && !subscription.isLocal && hasFiniteTraffic) {
+                    val hasTraffic = subscription.usedTrafficBytes != null || subscription.totalTrafficBytes != null
+                    if (isActive && !subscription.isLocal && hasTraffic) {
                         Spacer(Modifier.height(6.dp))
                         Box(
                             modifier = Modifier
@@ -1217,9 +1128,16 @@ private fun SubscriptionStackCard(
                     } else {
                         Spacer(Modifier.height(2.dp))
                     }
+                    if (isActive && !subscription.isLocal) {
+                        Text(
+                            text = expireLabel,
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = subColor
+                        )
+                    }
                     Row(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text(
@@ -1230,7 +1148,14 @@ private fun SubscriptionStackCard(
                             overflow = TextOverflow.Ellipsis,
                             modifier = Modifier.weight(1f)
                         )
-                        if (!subscription.isLocal) {
+                        if (isActive) {
+                            Icon(
+                                Icons.Rounded.KeyboardArrowDown,
+                                contentDescription = strings.yourSubscriptionsTitle,
+                                tint = titleColor,
+                                modifier = Modifier.size(22.dp).rotate(chevronRotation)
+                            )
+                        } else if (!subscription.isLocal) {
                             Text(
                                 text = expireLabel,
                                 style = MaterialTheme.typography.labelMedium,
@@ -1722,7 +1647,7 @@ private fun AnimatedRefreshIconButton(
     onClick: () -> Unit,
     containerColor: Color,
     contentColor: Color,
-    size: androidx.compose.ui.unit.Dp = 38.dp
+    size: androidx.compose.ui.unit.Dp
 ) {
     val rotation = if (isRefreshing) {
         val infiniteTransition = rememberInfiniteTransition(label = "refreshSpin")
@@ -1749,10 +1674,10 @@ private fun AnimatedRefreshIconButton(
         Box(contentAlignment = Alignment.Center) {
             Icon(
                 imageVector = Icons.Rounded.Refresh,
-                contentDescription = null,
+                contentDescription = LocalStrings.current.refreshBtn,
                 tint = contentColor,
                 modifier = Modifier
-                    .size(size * 0.52f)
+                    .size(22.dp)
                     .rotate(rotation)
             )
         }

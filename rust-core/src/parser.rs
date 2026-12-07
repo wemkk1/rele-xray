@@ -274,6 +274,9 @@ pub fn parse_hysteria2_uri(raw_uri: &str) -> Option<ServerConfig> {
         ),
         None => (String::new(), authority_part.trim()),
     };
+    if (authority_part.contains('@') && auth.is_empty()) || auth.chars().any(char::is_control) {
+        return None;
+    }
 
     let (address, port_str) = split_host_and_port_str(host_port)?;
     if address.is_empty() {
@@ -1405,8 +1408,8 @@ pub fn parse_userinfo_meta(raw: &str) -> Option<UserInfoMeta> {
 }
 
 fn strip_prefix_ci<'a>(s: &'a str, prefix: &str) -> Option<&'a str> {
-    if s.len() >= prefix.len() && s[..prefix.len()].eq_ignore_ascii_case(prefix) {
-        Some(&s[prefix.len()..])
+    if s.get(..prefix.len())?.eq_ignore_ascii_case(prefix) {
+        s.get(prefix.len()..)
     } else {
         None
     }
@@ -1414,11 +1417,7 @@ fn strip_prefix_ci<'a>(s: &'a str, prefix: &str) -> Option<&'a str> {
 
 pub fn parse_vless_uri(raw_uri: &str) -> Option<ServerConfig> {
     let trimmed = raw_uri.trim();
-    if trimmed.len() < 8 || !trimmed[..8].eq_ignore_ascii_case("vless://") {
-        return None;
-    }
-
-    let without_scheme = &trimmed[8..];
+    let without_scheme = strip_prefix_ci(trimmed, "vless://")?;
     let (main_part, raw_fragment) = match without_scheme.find('#') {
         Some(idx) => (&without_scheme[..idx], &without_scheme[idx + 1..]),
         None => (without_scheme, ""),
@@ -1438,7 +1437,7 @@ pub fn parse_vless_uri(raw_uri: &str) -> Option<ServerConfig> {
     let host_port = authority_part[at_idx + 1..].trim();
     let (address, port) = parse_host_port(host_port)?;
 
-    if uuid.is_empty() || address.is_empty() || port == 0 {
+    if uuid.is_empty() || uuid.chars().any(char::is_control) || address.is_empty() || port == 0 {
         return None;
     }
 

@@ -12,11 +12,13 @@ import com.veyro.vpn.data.local.entity.SubscriptionEntity
 
 @Database(
     entities = [SubscriptionEntity::class, ServerEntity::class],
-    version = 8,
+    version = 9,
     exportSchema = false
 )
 abstract class VeyroDatabase : RoomDatabase() {
-    abstract fun veyroDao(): VeyroDao
+    protected abstract fun credentialDao(): VeyroDao
+
+    fun veyroDao(): VeyroDao = SecureVeyroDao(credentialDao())
 
     companion object {
         @Volatile
@@ -82,6 +84,10 @@ abstract class VeyroDatabase : RoomDatabase() {
             }
         }
 
+        private val MIGRATION_8_9 = object : Migration(8, 9) {
+            override fun migrate(db: SupportSQLiteDatabase) = migrateCredentials(db)
+        }
+
         fun getInstance(context: Context): VeyroDatabase {
             return INSTANCE ?: synchronized(this) {
                 INSTANCE ?: Room.databaseBuilder(
@@ -96,9 +102,14 @@ abstract class VeyroDatabase : RoomDatabase() {
                         MIGRATION_4_5,
                         MIGRATION_5_6,
                         MIGRATION_6_7,
-                        MIGRATION_7_8
+                        MIGRATION_7_8,
+                        MIGRATION_8_9
                     )
-                    .fallbackToDestructiveMigration()
+                    .addCallback(object : Callback() {
+                        override fun onCreate(db: SupportSQLiteDatabase) {
+                            CredentialKeys.prepareDatabaseKey()
+                        }
+                    })
                     .build()
                     .also { INSTANCE = it }
             }

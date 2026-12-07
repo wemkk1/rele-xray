@@ -2,6 +2,7 @@ package com.veyro.vpn.data.local
 
 import android.content.Context
 import androidx.datastore.core.DataStore
+import androidx.datastore.core.DataMigration
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
@@ -33,7 +34,32 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
-private val Context.dataStore: DataStore<Preferences> by preferencesDataStore(name = "veyro_prefs")
+private const val IDENTITY_CONTEXT = "preferences/hwid"
+private val legacyHwidKey = stringPreferencesKey("hwid")
+private val protectedHwidKey = stringPreferencesKey("protected_hwid")
+
+private val Context.dataStore: DataStore<Preferences> by preferencesDataStore(
+    name = "veyro_prefs",
+    produceMigrations = {
+        listOf(object : DataMigration<Preferences> {
+            override suspend fun shouldMigrate(currentData: Preferences) = legacyHwidKey in currentData
+
+            override suspend fun migrate(currentData: Preferences): Preferences {
+                val value = checkNotNull(currentData[legacyHwidKey])
+                check(protectedHwidKey !in currentData) { "Conflicting device identity entries" }
+                CredentialKeys.prepareIdentityKey()
+                val ciphertext = CredentialKeys.identity.encrypt(value, IDENTITY_CONTEXT)
+                check(CredentialKeys.identity.decrypt(ciphertext, IDENTITY_CONTEXT) == value)
+                return currentData.toMutablePreferences().apply {
+                    this[protectedHwidKey] = ciphertext
+                    remove(legacyHwidKey)
+                }
+            }
+
+            override suspend fun cleanUp() = Unit
+        })
+    }
+)
 
 class PreferencesManager(private val context: Context) {
     private val sessionKey = stringPreferencesKey("vpn_sessions")
@@ -104,7 +130,6 @@ class PreferencesManager(private val context: Context) {
         val SPOOF_OS_VERSION = stringPreferencesKey("spoof_os_version")
         val SPOOF_DEVICE_MODEL = stringPreferencesKey("spoof_device_model")
         val SPOOF_USER_ID = stringPreferencesKey("spoof_user_id")
-        val HWID = stringPreferencesKey("hwid")
     }
 
     val selectedServerId: Flow<String?> = context.dataStore.data.map { prefs ->
@@ -144,7 +169,7 @@ class PreferencesManager(private val context: Context) {
             PerAppMode.valueOf(prefs[Keys.PER_APP_MODE] ?: PerAppMode.BYPASS_SELECTED.name)
         }.getOrDefault(PerAppMode.BYPASS_SELECTED)
 
-        val savedHwid = prefs[Keys.HWID]?.takeIf { it.length == HWID_HEX_LEN } ?: ""
+        val savedHwid = prefs[protectedHwidKey]?.let { CredentialKeys.identity.decrypt(it, IDENTITY_CONTEXT) }.orEmpty()
 
         val themeMode = runCatching {
             AppThemeMode.valueOf(prefs[Keys.THEME_MODE] ?: AppThemeMode.SYSTEM.name)
@@ -216,7 +241,7 @@ class PreferencesManager(private val context: Context) {
                     prefs[Keys.SPOOFER_MODE] ?: com.veyro.vpn.domain.model.SpooferMode.HAPP.name
                 )
             }.getOrDefault(com.veyro.vpn.domain.model.SpooferMode.HAPP),
-            sendHwid = prefs[Keys.SEND_HWID] ?: true,
+            sendHwid = prefs[Keys.SEND_HWID] ?: false,
             spoofAppVersion = prefs[Keys.SPOOF_APP_VERSION]?.ifBlank { null } ?: "4.13.0",
             spoofLang = prefs[Keys.SPOOF_LANG]?.ifBlank { null } ?: "ru",
             spoofOs = prefs[Keys.SPOOF_OS]?.ifBlank { null } ?: "Android",
@@ -228,11 +253,13 @@ class PreferencesManager(private val context: Context) {
     }
 
     suspend fun ensureHwidGenerated(): String {
-        val current = context.dataStore.data.first()[Keys.HWID]
-        if (!current.isNullOrBlank() && current.length == HWID_HEX_LEN) return current
-        val generated = generateRandomHex(HWID_BYTES_LEN)
-        context.dataStore.edit { it[Keys.HWID] = generated }
-        return generated
+        val snapshot = context.dataStore.edit { prefs ->
+            if (protectedHwidKey !in prefs) {
+                CredentialKeys.prepareIdentityKey()
+                prefs[protectedHwidKey] = CredentialKeys.identity.encrypt(generateRandomHex(HWID_BYTES_LEN), IDENTITY_CONTEXT)
+            }
+        }
+        return CredentialKeys.identity.decrypt(checkNotNull(snapshot[protectedHwidKey]), IDENTITY_CONTEXT)
     }
 
     suspend fun setUserAgent(userAgent: String) {
@@ -445,16 +472,20 @@ class PreferencesManager(private val context: Context) {
                 "osVersion" -> prefs[Keys.SPOOF_OS_VERSION] = clean.ifBlank { "17" }
                 "deviceModel" -> prefs[Keys.SPOOF_DEVICE_MODEL] = clean.ifBlank { "Pixel 7 Pro" }
                 "userId" -> prefs[Keys.SPOOF_USER_ID] = clean.ifBlank { "53523244837024551184" }
-                "hwid" -> if (clean.isNotBlank()) prefs[Keys.HWID] = clean
+                "hwid" -> if (clean.isNotBlank()) {
+                    if (protectedHwidKey !in prefs) CredentialKeys.prepareIdentityKey()
+                    prefs[protectedHwidKey] = CredentialKeys.identity.encrypt(clean, IDENTITY_CONTEXT)
+                }
             }
         }
     }
 
     suspend fun regenerateSpoofIdentity() {
-        val newHwid = java.util.UUID.randomUUID().toString().replace("-", "").take(16)
+        val newHwid = generateRandomHex(HWID_BYTES_LEN)
         val newUserId = (1..20).joinToString("") { kotlin.random.Random.nextInt(0, 10).toString() }
         context.dataStore.edit { prefs ->
-            prefs[Keys.HWID] = newHwid
+            if (protectedHwidKey !in prefs) CredentialKeys.prepareIdentityKey()
+            prefs[protectedHwidKey] = CredentialKeys.identity.encrypt(newHwid, IDENTITY_CONTEXT)
             prefs[Keys.SPOOF_USER_ID] = newUserId
         }
     }
@@ -513,7 +544,6 @@ class PreferencesManager(private val context: Context) {
 
     companion object {
         private const val HWID_BYTES_LEN = 12
-        private const val HWID_HEX_LEN = HWID_BYTES_LEN * 2
         private const val MAX_DAILY_HISTORY_DAYS = 30
         private const val MAX_SPEEDTEST_HISTORY = 30
         private val random = SecureRandom()

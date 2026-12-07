@@ -923,7 +923,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun exportBackupJson(): String {
-        val json = kotlinx.serialization.json.Json { prettyPrint = true; ignoreUnknownKeys = true }
+        val json = kotlinx.serialization.json.Json { ignoreUnknownKeys = true }
         val serializer = kotlinx.serialization.builtins.ListSerializer(ServerConfig.serializer())
         return json.encodeToString(serializer, uiState.value.servers)
     }

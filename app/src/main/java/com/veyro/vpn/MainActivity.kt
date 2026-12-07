@@ -62,6 +62,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -171,11 +172,27 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
-        if (savedInstanceState == null) {
-            processDeepLinkIntent(intent)
-        }
-
         setContent {
+            val ready by produceState<Boolean?>(null) {
+                value = (application as VeyroApplication).protectedStorageReady.await()
+            }
+            if (ready != true) {
+                val russian = java.util.Locale.getDefault().language == "ru"
+                VeyroTheme {
+                    Box(Modifier.fillMaxSize().padding(24.dp), contentAlignment = Alignment.Center) {
+                        Text(
+                            if (ready == null) {
+                                if (russian) "Подготовка защищённого хранилища…" else "Preparing secure storage…"
+                            } else {
+                                if (russian) "Не удалось открыть защищённое хранилище. Данные не сброшены."
+                                else "Secure storage could not be opened. No data was reset."
+                            }
+                        )
+                    }
+                }
+                return@setContent
+            }
+            LaunchedEffect(Unit) { processDeepLinkIntent(intent) }
             val downloadProgress by updateProgress.collectAsStateWithLifecycle()
             val uiState by viewModel.uiState.collectAsStateWithLifecycle()
             val pendingAutoConnectServerId by viewModel.pendingAutoConnectServerId.collectAsStateWithLifecycle()
@@ -504,7 +521,10 @@ class MainActivity : ComponentActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
-        processDeepLinkIntent(intent)
+        val storage = (application as VeyroApplication).protectedStorageReady
+        lifecycleScope.launch {
+            if (storage.await() && this@MainActivity.intent === intent) processDeepLinkIntent(intent)
+        }
     }
 
     private fun processDeepLinkIntent(intent: Intent?) {

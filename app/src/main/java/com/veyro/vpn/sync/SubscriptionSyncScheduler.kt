@@ -59,7 +59,7 @@ class SubscriptionSyncJobService : JobService() {
         val app = applicationContext as? VeyroApplication ?: return false
         runningJob = serviceScope.launch {
             runCatching {
-                app.repository.refreshDueBackgroundSubscriptions()
+                if (app.protectedStorageReady.await()) app.repository.refreshDueBackgroundSubscriptions()
             }
             jobFinished(params, false)
         }

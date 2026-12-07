@@ -13,4 +13,9 @@ class AppLogBufferTest {
         assertEquals("firstsecond", AppLogBuffer.redact("first\r\nsecond"))
         assertTrue(AppLogBuffer.redact("x".repeat(20000)).length <= 2048)
     }
+
+    @Test fun removesCompleteAuthorizationValueAndWireGuardUri() {
+        assertFalse(AppLogBuffer.redact("Authorization: Bearer sample-token").contains("sample-token"))
+        assertFalse(AppLogBuffer.redact("wireguard://private-material@example.org").contains("private-material"))
+    }
 }
