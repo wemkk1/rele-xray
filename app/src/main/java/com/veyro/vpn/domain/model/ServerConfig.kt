@@ -35,6 +35,8 @@ data class ServerConfig(
     val brutalDown: String? = null,
     val balancerJson: String? = null,
     val rawXrayJson: String? = null,
+    val nativeConfig: String? = null,
+    val nativeConfigFormat: String? = null,
     val rawUri: String = "",
     val sortOrder: Int = 0,
     val pingMs: Long? = null

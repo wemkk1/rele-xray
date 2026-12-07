@@ -109,7 +109,7 @@ class VeyroUiTest {
             }
         }
 
-        composeRule.onNodeWithText("Xray и маршрутизация").performClick()
+        composeRule.onNodeWithText("Подключение и роутинг").performClick()
         composeRule.onNodeWithText("Yandex DNS").performScrollTo().performClick()
         assertEquals(DnsProvider.YANDEX, selectedDns)
     }

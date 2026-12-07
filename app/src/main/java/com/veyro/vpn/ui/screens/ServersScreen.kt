@@ -118,6 +118,8 @@ import com.veyro.vpn.domain.model.Subscription
 import com.veyro.vpn.domain.model.VpnStatus
 import com.veyro.vpn.ui.MainUiState
 import com.veyro.vpn.ui.components.ScallopedCookieShape
+import com.veyro.vpn.ui.components.ServerEmojiBadge
+import com.veyro.vpn.ui.components.decorateServerName
 import com.veyro.vpn.ui.components.TwemojiIcon
 import com.veyro.vpn.ui.components.TwemojiText
 import com.veyro.vpn.ui.components.extractLeadingTwemoji
@@ -914,6 +916,7 @@ fun ServersScreen(
                             server = server,
                             shape = shape,
                             isSelected = server.id == uiState.selectedServer?.id,
+                            showAddress = uiState.settings.showServerAddresses,
                             isPinned = server.id in uiState.settings.pinnedServerIds,
                             isPinging = server.id in uiState.pingingServerIds,
                             isTunnelActive = uiState.vpnStatus != VpnStatus.DISCONNECTED,
@@ -1006,6 +1009,17 @@ private fun SubscriptionStackCard(
         if (total > 0L) (used.toFloat() / total.toFloat()).coerceIn(0f, 1f) else 1f
     }
 
+    val daysRemainingLabel = subscription.expireTimestamp?.takeIf { it > 0L }?.let { time ->
+        val expiryMs = if (time < 10_000_000_000L) time * 1000L else time
+        val days = kotlin.math.ceil((expiryMs - System.currentTimeMillis()) / 86_400_000.0)
+            .toLong().coerceAtLeast(0L)
+        if (uiStateLanguageRu(strings)) "Осталось $days дн." else "Days left: $days"
+    }
+    val trafficDetails = if ((subscription.totalTrafficBytes ?: 0L) > 0L && subscription.usedTrafficBytes != null) {
+        val remaining = kotlin.math.round((1f - trafficFraction) * 100f).toInt()
+        "$trafficLabel · $remaining%"
+    } else trafficLabel
+
     Surface(
         shape = shape,
         color = cardBg,
@@ -1018,7 +1032,7 @@ private fun SubscriptionStackCard(
             )
             .animateContentSize(spring(stiffness = Spring.StiffnessMediumLow))
     ) {
-        Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 13.dp)) {
+        Column(modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp)) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically
@@ -1030,7 +1044,7 @@ private fun SubscriptionStackCard(
                     Box(
                         contentAlignment = Alignment.Center,
                         modifier = Modifier
-                            .size(44.dp)
+                            .size(40.dp)
                             .clip(RoundedCornerShape(14.dp))
                             .background(
                                 if (isActive) MaterialTheme.colorScheme.primary
@@ -1057,7 +1071,7 @@ private fun SubscriptionStackCard(
                             onClick = onRefresh,
                             containerColor = titleColor.copy(alpha = 0.12f),
                             contentColor = titleColor,
-                            size = 48.dp
+                            size = 40.dp
                         )
                     }
                 }
@@ -1130,8 +1144,8 @@ private fun SubscriptionStackCard(
                     }
                     if (isActive && !subscription.isLocal) {
                         Text(
-                            text = expireLabel,
-                            style = MaterialTheme.typography.bodyMedium,
+                            text = daysRemainingLabel ?: expireLabel,
+                            style = MaterialTheme.typography.bodySmall,
                             color = subColor
                         )
                     }
@@ -1141,8 +1155,8 @@ private fun SubscriptionStackCard(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text(
-                            text = trafficLabel,
-                            style = MaterialTheme.typography.bodyMedium,
+                            text = trafficDetails,
+                            style = MaterialTheme.typography.bodySmall,
                             color = subColor,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
@@ -1368,11 +1382,12 @@ internal fun ExpressiveServerItem(
     onTogglePin: () -> Unit = {},
     onDelete: () -> Unit = {},
     modifier: Modifier = Modifier,
-    showActions: Boolean = true
+    showActions: Boolean = true,
+    showAddress: Boolean = true
 ) {
     val strings = LocalStrings.current
     var serverMenuExpanded by remember { mutableStateOf(false) }
-    val (flagCode, cleanName) = remember(server.name) { extractLeadingTwemoji(server.name) }
+    val decoration = remember(server.name) { decorateServerName(server.name) }
 
     val cardColor by animateColorAsState(
         targetValue = if (isSelected) {
@@ -1441,12 +1456,12 @@ internal fun ExpressiveServerItem(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 14.dp),
+                    .padding(horizontal = 12.dp, vertical = 7.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Box(
                     contentAlignment = Alignment.Center,
-                    modifier = Modifier.size(44.dp)
+                    modifier = Modifier.size(38.dp)
                 ) {
                     Box(
                         modifier = Modifier
@@ -1457,8 +1472,8 @@ internal fun ExpressiveServerItem(
                             .background(badgeBg)
                     )
                     TwemojiIcon(
-                        code = flagCode,
-                        size = 24.dp,
+                        code = decoration.flag,
+                        size = 21.dp,
                         fallback = {
                             Icon(
                                 imageVector = Icons.Rounded.Public,
@@ -1468,9 +1483,10 @@ internal fun ExpressiveServerItem(
                             )
                         }
                     )
+                    decoration.badge?.let { ServerEmojiBadge(it, Modifier.align(Alignment.TopEnd)) }
                 }
 
-                Spacer(Modifier.width(14.dp))
+                Spacer(Modifier.width(10.dp))
 
                 Column(modifier = Modifier.weight(1f)) {
                     Row(
@@ -1486,9 +1502,9 @@ internal fun ExpressiveServerItem(
                             )
                         }
                         TwemojiText(
-                            text = cleanName,
+                            text = decoration.name,
                             style = MaterialTheme.typography.titleMedium,
-                            fontSize = 16.sp,
+                            fontSize = 15.sp,
                             fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
                             color = if (isSelected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface,
                             maxLines = 1,
@@ -1530,13 +1546,13 @@ internal fun ExpressiveServerItem(
                     Spacer(Modifier.height(2.dp))
 
                     Text(
-                        text = if (server.isBalancer) {
-                            server.displayDescription
-                        } else {
-                            "${server.protocol.lowercase()} • ${server.address}:${server.port}"
+                        text = when {
+                            server.isBalancer && showAddress -> server.displayDescription
+                            server.isBalancer -> if (uiStateLanguageRu(strings)) "Автовыбор" else "Auto select"
+                            showAddress -> "${server.protocol.lowercase()} · ${server.address}:${server.port}"
+                            else -> server.protocol.lowercase()
                         },
-                        style = MaterialTheme.typography.bodyMedium,
-                        fontSize = 13.sp,
+                        style = MaterialTheme.typography.bodySmall,
                         color = if (isSelected) {
                             MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.8f)
                         } else {

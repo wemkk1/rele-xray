@@ -131,6 +131,7 @@ data class AppSettings(
     val homeShowIp: Boolean = true,
     val homeShowTime: Boolean = true,
     val homeShowPing: Boolean = true,
+    val showServerAddresses: Boolean = true,
     val accentColor: AppAccentColor = defaultAppAccentColor(),
     val fontStyle: AppFontStyle = AppFontStyle.SAN_FRANCISCO,
     val blurMode: AppBlurMode = AppBlurMode.GLASS,

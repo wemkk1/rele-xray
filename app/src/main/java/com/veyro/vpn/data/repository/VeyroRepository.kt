@@ -134,6 +134,7 @@ class VeyroRepository(
         dao.getServerById(id)?.toDomain()
 
     suspend fun buildDisplayXrayJson(server: ServerConfig): String = withContext(Dispatchers.IO) {
+        if (!server.nativeConfigFormat.isNullOrBlank()) return@withContext ""
         val candidateJson = server.rawXrayJson?.trim()?.takeIf { it.startsWith("{") }
             ?: server.rawUri.trim().takeIf { it.startsWith("{") }
         if (candidateJson != null) {
@@ -415,7 +416,8 @@ class VeyroRepository(
             runCatching { json.decodeFromString<BalancerSpec>(raw) }.getOrNull()
         } ?: BalancerSpec(strategy = balancer.network.ifBlank { "leastPing" })
 
-        val allNonBalancers = dao.getAllServers().map { it.toDomain() }.filter { !it.isBalancer }
+        val allNonBalancers = dao.getAllServers().map { it.toDomain() }
+            .filter { !it.isBalancer && it.nativeConfigFormat.isNullOrBlank() }
         val members = when {
             !spec.sourceSubscriptionId.isNullOrBlank() ->
                 allNonBalancers.filter { it.subscriptionId == spec.sourceSubscriptionId }
@@ -432,6 +434,10 @@ class VeyroRepository(
     }
 
     suspend fun pingServer(server: ServerConfig): Long? = withContext(Dispatchers.IO) {
+        if (!server.nativeConfigFormat.isNullOrBlank()) {
+            dao.updateServerPing(server.id, null)
+            return@withContext null
+        }
         val currentSettings = getSettings()
         val pingTimeoutMs = currentSettings.pingTimeoutMs.coerceIn(500, 15000)
 
@@ -478,6 +484,7 @@ class VeyroRepository(
 
     suspend fun pingSubscription(subscriptionId: String) = withContext(Dispatchers.IO) {
         val allInSub = dao.getServersBySubscription(subscriptionId).map { it.toDomain() }
+            .filter { it.nativeConfigFormat.isNullOrBlank() }
         if (allInSub.isEmpty()) return@withContext
         val timeoutMs = getSettings().pingTimeoutMs.coerceIn(500, 15000)
         val regularServers = allInSub.filter { !it.isBalancer }

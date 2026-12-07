@@ -62,6 +62,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -172,29 +173,38 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        var canDraw = false
+        val launchView = window.decorView
+        launchView.viewTreeObserver.addOnPreDrawListener(object : android.view.ViewTreeObserver.OnPreDrawListener {
+            override fun onPreDraw(): Boolean {
+                if (!canDraw) return false
+                launchView.viewTreeObserver.removeOnPreDrawListener(this)
+                return true
+            }
+        })
         setContent {
             val ready by produceState<Boolean?>(null) {
                 value = (application as VeyroApplication).protectedStorageReady.await()
             }
-            if (ready != true) {
+            if (ready == null) return@setContent
+            if (ready == false) {
+                SideEffect { canDraw = true }
                 val russian = java.util.Locale.getDefault().language == "ru"
                 VeyroTheme {
                     Box(Modifier.fillMaxSize().padding(24.dp), contentAlignment = Alignment.Center) {
                         Text(
-                            if (ready == null) {
-                                if (russian) "Подготовка защищённого хранилища…" else "Preparing secure storage…"
-                            } else {
-                                if (russian) "Не удалось открыть защищённое хранилище. Данные не сброшены."
-                                else "Secure storage could not be opened. No data was reset."
-                            }
+                            if (russian) "Не удалось открыть защищённое хранилище. Данные не сброшены."
+                            else "Secure storage could not be opened. No data was reset."
                         )
                     }
                 }
                 return@setContent
             }
+            val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+            if (!uiState.profilesLoaded) return@setContent
+            SideEffect { canDraw = true }
             LaunchedEffect(Unit) { processDeepLinkIntent(intent) }
             val downloadProgress by updateProgress.collectAsStateWithLifecycle()
-            val uiState by viewModel.uiState.collectAsStateWithLifecycle()
             val pendingAutoConnectServerId by viewModel.pendingAutoConnectServerId.collectAsStateWithLifecycle()
 
             VeyroTheme(

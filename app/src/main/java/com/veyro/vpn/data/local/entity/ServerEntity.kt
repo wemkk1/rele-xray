@@ -50,6 +50,8 @@ data class ServerEntity(
     val brutalDown: String? = null,
     val balancerJson: String? = null,
     val rawXrayJson: String? = null,
+    val nativeConfig: String? = null,
+    val nativeConfigFormat: String? = null,
     val rawUri: String,
     val sortOrder: Int,
     val pingMs: Long?
@@ -86,6 +88,8 @@ data class ServerEntity(
         brutalDown = brutalDown,
         balancerJson = balancerJson,
         rawXrayJson = rawXrayJson,
+        nativeConfig = nativeConfig,
+        nativeConfigFormat = nativeConfigFormat,
         rawUri = rawUri,
         sortOrder = sortOrder,
         pingMs = pingMs
@@ -124,6 +128,8 @@ data class ServerEntity(
             brutalDown = server.brutalDown,
             balancerJson = server.balancerJson,
             rawXrayJson = server.rawXrayJson,
+            nativeConfig = server.nativeConfig,
+            nativeConfigFormat = server.nativeConfigFormat,
             rawUri = server.rawUri,
             sortOrder = server.sortOrder,
             pingMs = server.pingMs

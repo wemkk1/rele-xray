@@ -12,7 +12,7 @@ import com.veyro.vpn.data.local.entity.SubscriptionEntity
 
 @Database(
     entities = [SubscriptionEntity::class, ServerEntity::class],
-    version = 9,
+    version = 10,
     exportSchema = false
 )
 abstract class VeyroDatabase : RoomDatabase() {
@@ -88,6 +88,14 @@ abstract class VeyroDatabase : RoomDatabase() {
             override fun migrate(db: SupportSQLiteDatabase) = migrateCredentials(db)
         }
 
+        // Retain the schema from the preview so existing installs can open their data.
+        private val MIGRATION_9_10 = object : Migration(9, 10) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE servers ADD COLUMN nativeConfig TEXT")
+                db.execSQL("ALTER TABLE servers ADD COLUMN nativeConfigFormat TEXT")
+            }
+        }
+
         fun getInstance(context: Context): VeyroDatabase {
             return INSTANCE ?: synchronized(this) {
                 INSTANCE ?: Room.databaseBuilder(
@@ -103,7 +111,8 @@ abstract class VeyroDatabase : RoomDatabase() {
                         MIGRATION_5_6,
                         MIGRATION_6_7,
                         MIGRATION_7_8,
-                        MIGRATION_8_9
+                        MIGRATION_8_9,
+                        MIGRATION_9_10
                     )
                     .addCallback(object : Callback() {
                         override fun onCreate(db: SupportSQLiteDatabase) {

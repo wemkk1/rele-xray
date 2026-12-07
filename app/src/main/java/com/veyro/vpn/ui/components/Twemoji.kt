@@ -105,7 +105,7 @@ class ScallopedCookieShape(
 private fun isRegionalIndicator(cp: Int): Boolean = cp in 0x1F1E6..0x1F1FF
 
 private fun isSupportedSingleEmojiCp(cp: Int): Boolean =
-    cp in 0x1F300..0x1FAFF || cp in 0x2600..0x27BF
+    cp in 0x1F300..0x1FAFF || cp in 0x2600..0x27BF || cp == 0x2B50
 
 /**
  * Consumes one emoji sequence starting at [startIdx] in [text], returning:
@@ -147,6 +147,37 @@ fun extractLeadingTwemoji(text: String): Pair<String?, String> {
     val code = match.first
     val rest = trimmed.substring(match.second).trimStart()
     return code to (if (rest.isNotEmpty()) rest else text)
+}
+
+internal data class ServerNameDecoration(val name: String, val flag: String?, val badge: String?)
+
+internal fun decorateServerName(name: String): ServerNameDecoration {
+    var rest = name.trimStart()
+    if (matchEmojiAt(rest, 0) == null) return ServerNameDecoration(name, null, null)
+    var flag: String? = null
+    var badge: String? = null
+    val characters = android.icu.text.BreakIterator.getCharacterInstance()
+    while (true) {
+        val (code, matchedEnd) = matchEmojiAt(rest, 0) ?: break
+        characters.setText(rest)
+        val end = maxOf(matchedEnd, characters.following(0))
+        val isFlag = isRegionalIndicator(rest.codePointAt(0))
+        when {
+            isFlag && flag == null -> flag = code
+            !isFlag && badge == null -> badge = rest.substring(0, end)
+            else -> break
+        }
+        rest = rest.substring(end).trimStart()
+    }
+    return ServerNameDecoration(rest.ifBlank { name }, flag, badge)
+}
+
+@Composable
+internal fun ServerEmojiBadge(emoji: String, modifier: Modifier = Modifier) {
+    val code = matchEmojiAt(emoji, 0)?.takeIf { it.second == emoji.length }?.first
+    TwemojiIcon(code, size = 14.dp, modifier = modifier) {
+        androidx.compose.material3.Text(emoji, fontSize = 11.sp, lineHeight = 14.sp, maxLines = 1)
+    }
 }
 
 @Composable

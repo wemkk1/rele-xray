@@ -69,6 +69,7 @@ private data class VpnSnapshot(
 )
 
 data class MainUiState(
+    val profilesLoaded: Boolean = false,
     val vpnStatus: VpnStatus = VpnStatus.DISCONNECTED,
     val trafficStats: TrafficStats = TrafficStats(),
     val usageAnalytics: UsageAnalytics = UsageAnalytics(),
@@ -370,6 +371,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             ExpressiveBanner(id = -1L, kind = BannerKind.ERROR, text = it)
         }
         MainUiState(
+            profilesLoaded = true,
             vpnStatus = status,
             trafficStats = mergedStats,
             usageAnalytics = repo.analytics,

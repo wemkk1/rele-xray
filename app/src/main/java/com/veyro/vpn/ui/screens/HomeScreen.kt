@@ -76,7 +76,10 @@ import com.veyro.vpn.ui.MainUiState
 import com.veyro.vpn.ui.components.ScallopedCookieShape
 import com.veyro.vpn.ui.components.TwemojiIcon
 import com.veyro.vpn.ui.components.TwemojiText
-import com.veyro.vpn.ui.components.extractLeadingTwemoji
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import com.veyro.vpn.ui.components.ServerEmojiBadge
+import com.veyro.vpn.ui.components.decorateServerName
 import com.veyro.vpn.ui.i18n.LocalStrings
 import com.veyro.vpn.util.TrafficFormatter
 import kotlinx.coroutines.delay
@@ -240,6 +243,7 @@ fun HomeScreen(
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun HomeConnectionDetails(
     settings: com.veyro.vpn.domain.model.AppSettings,
@@ -259,11 +263,12 @@ private fun HomeConnectionDetails(
     val showIp = settings.homeShowIp && !externalIp.isNullOrBlank()
     val showPing = settings.homeShowPing && connected
     Column {
-        if (showTime || showIp || showPing) {
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalAlignment = Alignment.CenterVertically
+        if (connected || showIp) {
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(5.dp),
+                verticalArrangement = Arrangement.spacedBy(5.dp)
             ) {
+                if (connected) MetaBadge(text = LocalStrings.current.connected, connected = true)
                 AnimatedVisibility(showTime,
                     enter = fadeIn(), exit = fadeOut()) {
                     val elapsed = (nowMs - connectedSinceMs).coerceAtLeast(0L)
@@ -271,7 +276,6 @@ private fun HomeConnectionDetails(
                 }
                 AnimatedVisibility(
                     showIp,
-                    modifier = Modifier.weight(1f, fill = false),
                     enter = fadeIn(), exit = fadeOut()
                 ) {
                     MetaBadge(text = externalIp.orEmpty())
@@ -308,21 +312,28 @@ private fun HomeConnectionDetails(
 }
 
 @Composable
-private fun MetaBadge(text: String, onClick: (() -> Unit)? = null) {
+private fun MetaBadge(text: String, onClick: (() -> Unit)? = null, connected: Boolean = false) {
+    val colors = MaterialTheme.colorScheme
     Surface(
         modifier = if (onClick == null) Modifier else Modifier.clip(RoundedCornerShape(8.dp)).clickable(onClick = onClick),
         shape = RoundedCornerShape(8.dp),
-        color = MaterialTheme.colorScheme.surfaceContainerHigh
+        color = if (connected) colors.primaryContainer else colors.surfaceContainerHigh,
+        contentColor = if (connected) colors.onPrimaryContainer else colors.onSurfaceVariant
     ) {
-        Text(
-            text = text,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            style = MaterialTheme.typography.labelMedium,
-            fontWeight = FontWeight.SemiBold,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
-        )
+        Row(
+            modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp),
+            horizontalArrangement = Arrangement.spacedBy(5.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            if (connected) Box(Modifier.size(6.dp).background(colors.onPrimaryContainer, CircleShape))
+            Text(
+                text = text,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                style = MaterialTheme.typography.labelMedium,
+                fontWeight = FontWeight.SemiBold
+            )
+        }
     }
 }
 
@@ -334,9 +345,7 @@ private fun SelectedServerCard(
     onClick: () -> Unit
 ) {
     val strings = LocalStrings.current
-    val (flagCode, cleanName) = remember(server?.name) {
-        server?.let { extractLeadingTwemoji(it.name) } ?: (null to strings.noServerSelected)
-    }
+    val decoration = remember(server?.name) { server?.let { decorateServerName(it.name) } }
 
     Surface(
         onClick = onClick,
@@ -376,7 +385,7 @@ private fun SelectedServerCard(
                         .background(MaterialTheme.colorScheme.surfaceContainerHigh)
                 )
                 TwemojiIcon(
-                    code = flagCode,
+                    code = decoration?.flag,
                     size = 24.dp,
                     fallback = {
                         Icon(
@@ -387,6 +396,7 @@ private fun SelectedServerCard(
                         )
                     }
                 )
+                decoration?.badge?.let { ServerEmojiBadge(it, Modifier.align(Alignment.TopEnd)) }
             }
 
             Spacer(modifier = Modifier.width(14.dp))
@@ -408,7 +418,7 @@ private fun SelectedServerCard(
                     Spacer(modifier = Modifier.height(2.dp))
                 }
                 TwemojiText(
-                    text = cleanName,
+                    text = decoration?.name ?: strings.noServerSelected,
                     style = MaterialTheme.typography.titleMedium,
                     fontSize = 17.sp,
                     fontWeight = FontWeight.SemiBold,

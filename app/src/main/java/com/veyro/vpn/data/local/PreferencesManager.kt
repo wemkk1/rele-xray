@@ -222,6 +222,7 @@ class PreferencesManager(private val context: Context) {
             themeMode = themeMode,
             homeShowIp = prefs[booleanPreferencesKey("home_show_ip")] ?: true,
             homeShowTime = prefs[booleanPreferencesKey("home_show_time")] ?: true,
+            showServerAddresses = prefs[booleanPreferencesKey("show_server_addresses")] ?: true,
             homeShowPing = prefs[booleanPreferencesKey("home_show_ping")] ?: true,
             accentColor = accentColor,
             fontStyle = fontStyle,
@@ -502,6 +503,10 @@ class PreferencesManager(private val context: Context) {
 
     suspend fun setLanguage(language: AppLanguage) {
         context.dataStore.edit { it[Keys.APP_LANGUAGE] = language.code }
+    }
+
+    suspend fun setShowServerAddresses(visible: Boolean) {
+        context.dataStore.edit { it[booleanPreferencesKey("show_server_addresses")] = visible }
     }
 
     suspend fun setHomeVisibility(field: String, visible: Boolean) {

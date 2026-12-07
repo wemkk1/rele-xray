@@ -40,6 +40,7 @@ private fun ServerEntity.protect(encrypt: Boolean): ServerEntity {
         uuid = checkNotNull(apply("uuid", uuid)),
         rawUri = checkNotNull(apply("rawUri", rawUri)),
         rawXrayJson = apply("rawXrayJson", rawXrayJson),
+        nativeConfig = apply("nativeConfig", nativeConfig),
         obfsPassword = apply("obfsPassword", obfsPassword),
         shortId = apply("shortId", shortId),
         path = apply("path", path),

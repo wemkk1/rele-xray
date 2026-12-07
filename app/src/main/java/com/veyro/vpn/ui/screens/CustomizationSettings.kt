@@ -137,5 +137,30 @@ internal fun HomeVisibilitySettings(settings: com.veyro.vpn.domain.model.AppSett
                 Switch(checked = checked, onCheckedChange = null)
             }
         }
+
+        Text(
+            text = if (russian) "Серверы" else "Servers",
+            style = MaterialTheme.typography.titleMedium,
+            modifier = Modifier.padding(start = 16.dp, top = 14.dp, bottom = 8.dp)
+        )
+        Row(
+            modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp))
+                .background(MaterialTheme.colorScheme.surfaceContainerLow)
+                .toggleable(
+                    value = settings.showServerAddresses,
+                    role = Role.Switch,
+                    onValueChange = { value -> scope.launch { prefs.setShowServerAddresses(value) } }
+                )
+                .padding(horizontal = 16.dp, vertical = 10.dp).heightIn(min = 40.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                if (russian) "Показывать IP и домены" else "Show IP addresses and domains",
+                Modifier.weight(1f),
+                style = MaterialTheme.typography.bodyLarge
+            )
+            Switch(checked = settings.showServerAddresses, onCheckedChange = null)
+        }
     }
 }

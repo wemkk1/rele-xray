@@ -164,6 +164,19 @@ class VeyroVpnService : VpnService() {
         updateWidgetSafe()
 
         try {
+            if (!server.nativeConfigFormat.isNullOrBlank()) {
+                stopTunnelOnly()
+                val message = if (settings.language == com.veyro.vpn.domain.model.AppLanguage.RU) {
+                    "Этот профиль нужно заново импортировать в формате Xray"
+                } else {
+                    "Reimport this profile in an Xray compatible format"
+                }
+                VpnStateHolder.setDisconnected(message)
+                updateWidgetSafe()
+                stopForeground(STOP_FOREGROUND_REMOVE)
+                stopSelf()
+                return
+            }
             HttpPingEngine.stopProbeIfActive()
             if (LibXrayManager.isRunning()) {
                 LibXrayManager.stopXray()
@@ -417,7 +430,7 @@ class VeyroVpnService : VpnService() {
         val wasActive = VpnStateHolder.status.value != VpnStatus.DISCONNECTED
         connectJob?.cancel()
         stopTunnelOnly()
-        VpnStateHolder.setDisconnected()
+        if (wasActive) VpnStateHolder.setDisconnected()
         serviceScope.launch {
             if (wasActive) {
                 (application as VeyroApplication).repository.recordVpnDisconnect()
