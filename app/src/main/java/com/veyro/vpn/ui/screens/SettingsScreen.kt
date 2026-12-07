@@ -193,7 +193,6 @@ private enum class SettingsPage {
     SPEEDTEST,
     XRAY,
     ABOUT,
-    LOGS,
     APPS
 }
 
@@ -361,7 +360,6 @@ fun SettingsScreen(
                     currentPage = SettingsPage.APPS
                 },
                 onSetUserAgent = onSetUserAgent,
-                onOpenLogs = { currentPage = SettingsPage.LOGS },
                 onBack = { currentPage = SettingsPage.ROOT }
             )
 
@@ -371,10 +369,6 @@ fun SettingsScreen(
                 onCheckUpdates = onCheckUpdates,
                 onOpenBackup = { currentPage = SettingsPage.BACKUP },
                 onBack = { currentPage = SettingsPage.ROOT }
-            )
-
-            SettingsPage.LOGS -> LogsSettingsPage(
-                onBack = { currentPage = SettingsPage.XRAY }
             )
 
             SettingsPage.APPS -> PerAppProxyPage(
@@ -1385,7 +1379,6 @@ private fun XraySettingsPage(
     onSetPerAppMode: (PerAppMode) -> Unit,
     onOpenAppsPage: () -> Unit,
     onSetUserAgent: (String) -> Unit,
-    onOpenLogs: () -> Unit = {},
     onBack: () -> Unit
 ) {
     val strings = LocalStrings.current
@@ -1850,30 +1843,6 @@ private fun XraySettingsPage(
                             )
                         }
                         Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
-                    }
-
-                    HorizontalDivider(modifier = Modifier.padding(vertical = 12.dp))
-
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clickable { onOpenLogs() }
-                            .padding(vertical = 4.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = if (settings.language == AppLanguage.RU) "Логи Xray / VPN" else "Xray / VPN Logs",
-                                style = MaterialTheme.typography.bodyLarge,
-                                fontWeight = FontWeight.Medium
-                            )
-                            Text(
-                                text = if (settings.language == AppLanguage.RU) "Просмотр журнала подключений" else "View connection log",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-                        Icon(Icons.Rounded.Terminal, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
                     }
 
                     HorizontalDivider(modifier = Modifier.padding(vertical = 12.dp))
@@ -2841,7 +2810,7 @@ private fun StatBox(
 }
 
 @Composable
-private fun LogsSettingsPage(onBack: () -> Unit) {
+internal fun LogsSettingsPage(onBack: () -> Unit) {
     val logs by com.veyro.vpn.vpn.AppLogBuffer.logs.collectAsState()
     val context = LocalContext.current
     SubpageScaffold(title = "Логи Xray / VPN", onBack = onBack) {

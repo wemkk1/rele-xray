@@ -92,6 +92,12 @@ fun StatsScreen(
 ) {
     val strings = LocalStrings.current
     var confirmReset by remember { mutableStateOf(false) }
+    var showLogs by remember { mutableStateOf(false) }
+    androidx.activity.compose.BackHandler(enabled = showLogs) { showLogs = false }
+    if (showLogs) {
+        LogsSettingsPage(onBack = { showLogs = false })
+        return
+    }
     var selectedMetric by remember { mutableStateOf(ChartMetric.TRAFFIC) }
     var selectedBarIndex by remember { mutableIntStateOf(6) }
 
@@ -635,65 +641,36 @@ fun StatsScreen(
         }
 
         Spacer(Modifier.height(12.dp))
-        com.veyro.vpn.ui.components.SessionHistoryCard()
-        Spacer(Modifier.height(12.dp))
-
-        // 6. Inline Reset Card
-        Surface(
-            shape = RoundedCornerShape(topStart = 6.dp, topEnd = 6.dp, bottomStart = 26.dp, bottomEnd = 26.dp),
-            color = MaterialTheme.colorScheme.surfaceContainerLow,
-            modifier = Modifier.fillMaxWidth()
+        FilledTonalButton(
+            onClick = { showLogs = true },
+            shape = RoundedCornerShape(18.dp),
+            modifier = Modifier.fillMaxWidth().height(50.dp)
         ) {
-            Column(modifier = Modifier.padding(16.dp)) {
-                if (!confirmReset) {
-                    FilledTonalButton(
-                        onClick = { confirmReset = true },
-                        shape = RoundedCornerShape(50),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(50.dp)
-                    ) {
-                        Icon(
-                            Icons.Rounded.DeleteOutline,
-                            contentDescription = null,
-                            modifier = Modifier.size(18.dp)
-                        )
-                        Spacer(Modifier.width(8.dp))
-                        Text(strings.reset, fontWeight = FontWeight.SemiBold)
-                    }
-                } else {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)
-                    ) {
-                        FilledTonalButton(
-                            onClick = { confirmReset = false },
-                            shape = RoundedCornerShape(50),
-                            modifier = Modifier
-                                .weight(1f)
-                                .height(50.dp)
-                        ) {
-                            Text(strings.cancel)
-                        }
-                        FilledTonalButton(
-                            onClick = {
-                                confirmReset = false
-                                onResetTraffic()
-                            },
-                            colors = ButtonDefaults.filledTonalButtonColors(
-                                containerColor = MaterialTheme.colorScheme.errorContainer,
-                                contentColor = MaterialTheme.colorScheme.onErrorContainer
-                            ),
-                            shape = RoundedCornerShape(50),
-                            modifier = Modifier
-                                .weight(1f)
-                                .height(50.dp)
-                        ) {
-                            Text(strings.confirmResetLabel, fontWeight = FontWeight.SemiBold)
-                        }
-                    }
+            Text(if (uiState.settings.language == com.veyro.vpn.domain.model.AppLanguage.RU) "Логи Xray / VPN" else "Xray / VPN logs")
+        }
+        FilledTonalButton(
+            onClick = { confirmReset = true },
+            shape = RoundedCornerShape(50),
+            modifier = Modifier.fillMaxWidth().height(50.dp)
+        ) {
+            Icon(Icons.Rounded.DeleteOutline, contentDescription = null, modifier = Modifier.size(18.dp))
+            Spacer(Modifier.width(8.dp))
+            Text(strings.reset, fontWeight = FontWeight.SemiBold)
+        }
+        if (confirmReset) {
+            androidx.compose.material3.AlertDialog(
+                onDismissRequest = { confirmReset = false },
+                title = { Text(strings.reset) },
+                confirmButton = {
+                    androidx.compose.material3.TextButton(onClick = {
+                        confirmReset = false
+                        onResetTraffic()
+                    }) { Text(strings.confirmResetLabel) }
+                },
+                dismissButton = {
+                    androidx.compose.material3.TextButton(onClick = { confirmReset = false }) { Text(strings.cancel) }
                 }
-            }
+            )
         }
     }
 }

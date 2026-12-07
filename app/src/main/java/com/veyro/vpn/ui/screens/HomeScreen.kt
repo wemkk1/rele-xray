@@ -144,7 +144,8 @@ fun HomeScreen(
         Spacer(Modifier.weight(1f))
         Spacer(modifier = Modifier.height(12.dp))
 
-        Text("Rele", style = MaterialTheme.typography.titleMedium,
+        Text("Rele", style = MaterialTheme.typography.headlineSmall,
+            modifier = Modifier.padding(bottom = 6.dp),
             color = MaterialTheme.colorScheme.primary)
         val hour = java.time.Instant.ofEpochMilli(nowMs).atZone(java.time.ZoneId.systemDefault()).hour
         val greeting = when (hour) {
@@ -309,8 +310,8 @@ private fun HomeConnectionDetails(
 @Composable
 private fun MetaBadge(text: String, onClick: (() -> Unit)? = null) {
     Surface(
-        modifier = if (onClick == null) Modifier else Modifier.clip(CircleShape).clickable(onClick = onClick),
-        shape = CircleShape,
+        modifier = if (onClick == null) Modifier else Modifier.clip(RoundedCornerShape(8.dp)).clickable(onClick = onClick),
+        shape = RoundedCornerShape(8.dp),
         color = MaterialTheme.colorScheme.surfaceContainerHigh
     ) {
         Text(
@@ -438,7 +439,7 @@ private fun BottomConnectPill(
     val buttonColor by animateColorAsState(
         targetValue = when (status) {
             VpnStatus.DISCONNECTED -> MaterialTheme.colorScheme.primaryContainer
-            VpnStatus.CONNECTING -> MaterialTheme.colorScheme.tertiaryContainer
+            VpnStatus.CONNECTING -> MaterialTheme.colorScheme.primaryContainer
             VpnStatus.CONNECTED -> MaterialTheme.colorScheme.primary
         },
         animationSpec = tween(200),
@@ -448,7 +449,7 @@ private fun BottomConnectPill(
     val contentColor by animateColorAsState(
         targetValue = when (status) {
             VpnStatus.DISCONNECTED -> MaterialTheme.colorScheme.onPrimaryContainer
-            VpnStatus.CONNECTING -> MaterialTheme.colorScheme.onTertiaryContainer
+            VpnStatus.CONNECTING -> MaterialTheme.colorScheme.onPrimaryContainer
             VpnStatus.CONNECTED -> MaterialTheme.colorScheme.onPrimary
         },
         animationSpec = tween(200),
