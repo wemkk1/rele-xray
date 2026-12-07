@@ -32,8 +32,8 @@ import com.veyro.vpn.R
 
 private enum class LauncherIcon(val alias: String, val background: Int, val ru: String, val en: String) {
     DEFAULT("Default", R.color.ic_launcher_default_preview, "Фиолетовая R", "Purple R"),
-    BLACK("Black", R.color.ic_launcher_black_bg, "Графитовая R", "Graphite R"),
-    MONO("Mono", R.color.ic_launcher_mono_bg, "Чёрная R", "Black R"),
+    BLACK("Black", R.color.ic_launcher_black_bg, "Белая R на чёрном", "White R on black"),
+    MONO("Mono", R.color.ic_launcher_mono_bg, "Чёрная R на белом", "Black R on white"),
     MINT("Mint", R.color.ic_launcher_mint_bg, "Изумрудная R", "Emerald R"),
     EMBER("Ember", R.color.ic_launcher_ember_bg, "Медная R", "Copper R"),
     OCEAN("Ocean", R.color.ic_launcher_ocean_bg, "Синяя R", "Blue R"),
@@ -89,7 +89,7 @@ internal fun LauncherIconSettings(russian: Boolean) {
                 Icon(
                     painterResource(R.drawable.ic_launcher_rele_r), contentDescription = null,
                     modifier = Modifier.size(48.dp).clip(RoundedCornerShape(14.dp)).background(colorResource(icon.background)),
-                    tint = Color.Unspecified
+                    tint = if (icon == LauncherIcon.MONO) Color.Black else Color.Unspecified
                 )
             }
           }
