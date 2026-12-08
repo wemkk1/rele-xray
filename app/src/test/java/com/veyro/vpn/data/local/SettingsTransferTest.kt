@@ -25,6 +25,17 @@ class SettingsTransferTest {
         assertEquals(true, target[booleanPreferencesKey("tun_enabled")])
     }
 
+    @Test fun navigationStyleTransfersInBothDirections() {
+        val key = booleanPreferencesKey("classic_navigation_bar")
+        val target = mutablePreferencesOf()
+        val classic = mutablePreferencesOf(key to true)
+        SettingsTransfer.apply(target, SettingsTransfer.validate(SettingsTransfer.export(classic)))
+        assertEquals(true, target[key])
+
+        SettingsTransfer.apply(target, SettingsTransfer.validate(SettingsTransfer.export(emptyPreferences())))
+        assertEquals(false, target[key])
+    }
+
     @Test fun exportOmitsDeviceIdentityAndSubscriptionData() {
         val prefs = mutablePreferencesOf(
             stringPreferencesKey("hwid") to "secret",

@@ -31,6 +31,10 @@ import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import com.veyro.vpn.ui.screens.SpeedTestPage
@@ -513,6 +517,7 @@ class MainActivity : ComponentActivity() {
                                         onSetAccentColor = viewModel::setAccentColor,
                                         onSetFontStyle = viewModel::setFontStyle,
                                         onSetBlurMode = viewModel::setBlurMode,
+                                        onSetClassicNavigationBar = viewModel::setClassicNavigationBar,
                                         onSetBlurPercent = viewModel::setBlurPercent,
                                         onSetUserAgent = viewModel::setUserAgent,
                                         onOpenUrl = openExternalUrl,
@@ -542,20 +547,40 @@ class MainActivity : ComponentActivity() {
                                 exit = fadeOut(tween(140)),
                                 modifier = Modifier
                                     .align(Alignment.BottomCenter)
-                                    .navigationBarsPadding()
-                                    .padding(horizontal = 18.dp, vertical = 14.dp)
                             ) {
-                                FloatingPillBottomNav(
-                                    selectedTab = selectedTab,
-                                    blurPercent = uiState.settings.blurPercent,
-                                    backdropLayer = backdropLayer,
-                                    homeLabel = strings.navHome,
-                                    serversLabel = strings.navServers,
-                                    statsLabel = strings.navStats,
-                                    settingsLabel = strings.navSettings,
-                                    allowlistLabel = if (uiState.settings.language == com.veyro.vpn.domain.model.AppLanguage.RU) "Белые списки" else "Allowlist",
-                                    onSelectTab = { selectedTab = it }
-                                )
+                                AnimatedContent(
+                                    targetState = uiState.settings.classicNavigationBar,
+                                    contentAlignment = Alignment.BottomCenter,
+                                    transitionSpec = { fadeIn(tween(160)) togetherWith fadeOut(tween(110)) },
+                                    label = "navigationStyle"
+                                ) { classic ->
+                                    if (classic) {
+                                        ClassicBottomNav(
+                                            selectedTab = selectedTab,
+                                            labels = listOf(
+                                                strings.navHome, strings.navServers, strings.navStats,
+                                                strings.navSettings, "SpeedTest",
+                                                if (uiState.settings.language == com.veyro.vpn.domain.model.AppLanguage.RU)
+                                                    "Белые списки" else "Allowlist"
+                                            ),
+                                            onSelectTab = { selectedTab = it }
+                                        )
+                                    } else {
+                                        Box(Modifier.navigationBarsPadding().padding(horizontal = 18.dp, vertical = 14.dp)) {
+                                            FloatingPillBottomNav(
+                                                selectedTab = selectedTab,
+                                                blurPercent = uiState.settings.blurPercent,
+                                                backdropLayer = backdropLayer,
+                                                homeLabel = strings.navHome,
+                                                serversLabel = strings.navServers,
+                                                statsLabel = strings.navStats,
+                                                settingsLabel = strings.navSettings,
+                                                allowlistLabel = if (uiState.settings.language == com.veyro.vpn.domain.model.AppLanguage.RU) "Белые списки" else "Allowlist",
+                                                onSelectTab = { selectedTab = it }
+                                            )
+                                        }
+                                    }
+                                }
                             }
                         }
                     }
@@ -588,6 +613,27 @@ class MainActivity : ComponentActivity() {
                     viewModel.handleDeepLink(link)
                 }
                 .show()
+        }
+    }
+}
+
+@Composable
+private fun ClassicBottomNav(selectedTab: Int, labels: List<String>, onSelectTab: (Int) -> Unit) {
+    NavigationBar(windowInsets = WindowInsets.navigationBars) {
+        for (tab in listOf(0, 1, 2, 4, 5, 3)) {
+            val icon = when (tab) {
+                0 -> if (selectedTab == tab) R.drawable.ic_chumpy_home_fill else R.drawable.ic_chumpy_home
+                1 -> R.drawable.ic_chumpy_language
+                2 -> R.drawable.ic_chumpy_stats
+                3 -> R.drawable.ic_chumpy_settings
+                4 -> R.drawable.ic_nav_speedtest
+                else -> R.drawable.ic_nav_allowlist
+            }
+            NavigationBarItem(
+                selected = selectedTab == tab,
+                onClick = { onSelectTab(tab) },
+                icon = { Icon(painterResource(icon), contentDescription = labels[tab]) }
+            )
         }
     }
 }

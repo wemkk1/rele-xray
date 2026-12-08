@@ -595,6 +595,8 @@ class VeyroRepository(
     suspend fun setAccentColor(accent: AppAccentColor) = prefs.setAccentColor(accent)
     suspend fun setFontStyle(font: AppFontStyle) = prefs.setFontStyle(font)
     suspend fun setBlurMode(blur: AppBlurMode) = prefs.setBlurMode(blur)
+    suspend fun setClassicNavigationBar(enabled: Boolean) = prefs.setClassicNavigationBar(enabled)
+
     suspend fun setBlurPercent(percent: Int) = prefs.setBlurPercent(percent)
     suspend fun setUserAgent(userAgent: String) = prefs.setUserAgent(userAgent)
 

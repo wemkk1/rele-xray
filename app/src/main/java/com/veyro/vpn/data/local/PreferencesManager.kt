@@ -119,6 +119,7 @@ class PreferencesManager(private val context: Context) {
         val ACCENT_COLOR = stringPreferencesKey("accent_color")
         val FONT_STYLE = stringPreferencesKey("font_style")
         val BLUR_MODE = stringPreferencesKey("blur_mode")
+        val CLASSIC_NAVIGATION_BAR = booleanPreferencesKey("classic_navigation_bar")
         val BLUR_PERCENT = intPreferencesKey("blur_percent")
 
         val USER_AGENT = stringPreferencesKey("user_agent")
@@ -227,6 +228,7 @@ class PreferencesManager(private val context: Context) {
             accentColor = accentColor,
             fontStyle = fontStyle,
             blurMode = blurMode,
+            classicNavigationBar = prefs[Keys.CLASSIC_NAVIGATION_BAR] ?: false,
             blurPercent = (prefs[Keys.BLUR_PERCENT] ?: when (blurMode) {
                 AppBlurMode.OFF -> 0
                 AppBlurMode.SUBTLE -> 35
@@ -530,6 +532,10 @@ class PreferencesManager(private val context: Context) {
 
     suspend fun setBlurMode(blur: AppBlurMode) {
         context.dataStore.edit { it[Keys.BLUR_MODE] = blur.name }
+    }
+
+    suspend fun setClassicNavigationBar(enabled: Boolean) {
+        context.dataStore.edit { it[Keys.CLASSIC_NAVIGATION_BAR] = enabled }
     }
 
     suspend fun setBlurPercent(percent: Int) {

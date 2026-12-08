@@ -20,6 +20,7 @@ import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material.icons.rounded.KeyboardArrowUp
 import androidx.compose.material.icons.rounded.NetworkCheck
+import androidx.compose.material.icons.rounded.Save
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Smartphone
 import androidx.compose.material.icons.rounded.Terminal
@@ -138,6 +139,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -197,6 +200,13 @@ private enum class SettingsPage {
     APPS
 }
 
+private fun settingsPageDepth(page: SettingsPage): Int = when (page) {
+    SettingsPage.ROOT -> 0
+    SettingsPage.APPS, SettingsPage.LANGUAGE, SettingsPage.BACKUP -> 2
+    else -> 1
+}
+
+
 @Composable
 fun SettingsScreen(
     uiState: MainUiState,
@@ -225,6 +235,7 @@ fun SettingsScreen(
     onSetAccentColor: (AppAccentColor) -> Unit,
     onSetFontStyle: (AppFontStyle) -> Unit,
     onSetBlurMode: (AppBlurMode) -> Unit,
+    onSetClassicNavigationBar: (Boolean) -> Unit = {},
     onSetBlurPercent: (Int) -> Unit = {},
     onSetUserAgent: (String) -> Unit,
     onOpenUrl: (String) -> Unit,
@@ -249,7 +260,7 @@ fun SettingsScreen(
     BackHandler(enabled = currentPage != SettingsPage.ROOT) {
         currentPage = when (currentPage) {
             SettingsPage.APPS -> SettingsPage.XRAY
-            SettingsPage.BACKUP -> SettingsPage.ABOUT
+            SettingsPage.BACKUP, SettingsPage.LANGUAGE -> SettingsPage.ABOUT
             else -> SettingsPage.ROOT
         }
     }
@@ -257,13 +268,13 @@ fun SettingsScreen(
     AnimatedContent(
         targetState = currentPage,
         transitionSpec = {
-            if (targetState != SettingsPage.ROOT && initialState == SettingsPage.ROOT) {
-                (fadeIn(tween(110)) + slideInHorizontally(tween(120)) { it / 5 })
-                    .togetherWith(fadeOut(tween(90)) + slideOutHorizontally(tween(100)) { -it / 6 })
-            } else {
-                (fadeIn(tween(110)) + slideInHorizontally(tween(120)) { -it / 5 })
-                    .togetherWith(fadeOut(tween(90)) + slideOutHorizontally(tween(100)) { it / 6 })
-            }
+            val forward = settingsPageDepth(targetState) > settingsPageDepth(initialState)
+            val direction = if (forward) 1 else -1
+            (fadeIn(tween(160)) + slideInHorizontally(
+                spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = Spring.StiffnessMedium)
+            ) { direction * it / 6 }).togetherWith(
+                fadeOut(tween(110)) + slideOutHorizontally(tween(150)) { -direction * it / 8 }
+            )
         },
         label = "settingsSubpage",
         modifier = modifier
@@ -301,6 +312,7 @@ fun SettingsScreen(
                 onSetAccentColor = onSetAccentColor,
                 onSetFontStyle = onSetFontStyle,
                 onSetBlurMode = onSetBlurMode,
+                onSetClassicNavigationBar = onSetClassicNavigationBar,
                 onSetBlurPercent = onSetBlurPercent,
                 onBack = { currentPage = SettingsPage.ROOT }
             )
@@ -308,7 +320,7 @@ fun SettingsScreen(
             SettingsPage.LANGUAGE -> LanguageSettingsPage(
                 selectedLanguage = uiState.settings.language,
                 onSetLanguage = onSetLanguage,
-                onBack = { currentPage = SettingsPage.ROOT }
+                onBack = { currentPage = SettingsPage.ABOUT }
             )
 
             SettingsPage.STATS -> StatsSettingsPage(
@@ -368,6 +380,7 @@ fun SettingsScreen(
                 uiState = uiState,
                 onOpenUrl = onOpenUrl,
                 onCheckUpdates = onCheckUpdates,
+                onOpenLanguage = { currentPage = SettingsPage.LANGUAGE },
                 onOpenBackup = { currentPage = SettingsPage.BACKUP },
                 onBack = { currentPage = SettingsPage.ROOT }
             )
@@ -426,16 +439,8 @@ private fun SettingsRootPage(
                 icon = Icons.Rounded.Palette,
                 title = strings.themeSectionTitle,
                 subtitle = "$themeLabel · $fontLabel",
-                shape = RoundedCornerShape(22.dp, 22.dp, 6.dp, 6.dp),
+                shape = RoundedCornerShape(22.dp),
                 onClick = { onNavigate(SettingsPage.THEME) }
-            )
-
-            SettingsMenuRow(
-                icon = Icons.Rounded.Language,
-                title = strings.languageSectionTitle,
-                subtitle = settings.language.nativeLabel,
-                shape = RoundedCornerShape(6.dp, 6.dp, 22.dp, 22.dp),
-                onClick = { onNavigate(SettingsPage.LANGUAGE) }
             )
 
 
@@ -492,11 +497,12 @@ private fun SettingsGroupLabel(text: String) {
 
 @Composable
 private fun SettingsMenuRow(
-    icon: ImageVector,
+    icon: ImageVector?,
     title: String,
     subtitle: String,
     shape: RoundedCornerShape,
-    onClick: () -> Unit
+    onClick: () -> Unit,
+    logo: (@Composable (Color, Modifier) -> Unit)? = null
 ) {
     val interactions = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
     val pressed by interactions.collectIsPressedAsState()
@@ -541,12 +547,13 @@ private fun SettingsMenuRow(
                     .background(MaterialTheme.colorScheme.primaryContainer),
                 contentAlignment = Alignment.Center
             ) {
-                Icon(
-                    imageVector = icon,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onPrimaryContainer,
-                    modifier = Modifier.size(22.dp)
-                )
+                val tint = MaterialTheme.colorScheme.onPrimaryContainer
+                val iconModifier = Modifier.size(22.dp)
+                if (logo != null) {
+                    logo(tint, iconModifier)
+                } else if (icon != null) {
+                    Icon(icon, contentDescription = null, tint = tint, modifier = iconModifier)
+                }
             }
         }
     }
@@ -609,6 +616,7 @@ private fun ThemeSettingsPage(
     accentColor: AppAccentColor,
     fontStyle: AppFontStyle,
     blurMode: AppBlurMode,
+    onSetClassicNavigationBar: (Boolean) -> Unit,
     blurPercent: Int = 60,
     onSetThemeMode: (AppThemeMode) -> Unit,
     onSetAccentColor: (AppAccentColor) -> Unit,
@@ -826,6 +834,42 @@ private fun ThemeSettingsPage(
                             }
                         }
                     }
+                }
+            }
+
+            Spacer(Modifier.height(10.dp))
+
+            val russian = settings.language == AppLanguage.RU
+            Surface(
+                shape = RoundedCornerShape(22.dp),
+                color = MaterialTheme.colorScheme.surfaceContainerLow,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Row(
+                    Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(Modifier.weight(1f)) {
+                        Text(if (russian) "Классическая панель" else "Classic navigation bar",
+                            style = MaterialTheme.typography.titleMedium)
+                        Text(
+                            if (settings.classicNavigationBar) {
+                                if (russian) "Панель на всю ширину" else "Full-width bar"
+                            } else {
+                                if (russian) "Плавающие пилюли" else "Floating pills"
+                            },
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    Switch(
+                        checked = settings.classicNavigationBar,
+                        onCheckedChange = onSetClassicNavigationBar,
+                        modifier = Modifier.semantics {
+                            contentDescription = if (russian) "Классическая панель" else "Classic navigation bar"
+                        }
+                    )
                 }
             }
 
@@ -2354,6 +2398,7 @@ private fun AboutSettingsPage(
     uiState: MainUiState,
     onOpenUrl: (String) -> Unit,
     onCheckUpdates: () -> Unit,
+    onOpenLanguage: () -> Unit,
     onOpenBackup: () -> Unit,
     onBack: () -> Unit
 ) {
@@ -2364,7 +2409,20 @@ private fun AboutSettingsPage(
         VpnStatus.DISCONNECTED -> strings.coreStoppedLabel
     }
 
+    val russian = uiState.settings.language == AppLanguage.RU
+    val topShape = RoundedCornerShape(22.dp, 22.dp, 6.dp, 6.dp)
+    val bottomShape = RoundedCornerShape(6.dp, 6.dp, 22.dp, 22.dp)
+
     SubpageScaffold(title = strings.aboutSectionTitle, onBack = onBack) {
+        Text("Rele", style = MaterialTheme.typography.displayMedium)
+        Spacer(Modifier.height(8.dp))
+        Text(
+            if (russian) "Xray-клиент с интерфейсом Material 3 Expressive"
+            else "Xray client with a Material 3 Expressive interface",
+            style = MaterialTheme.typography.bodyLarge,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        Spacer(Modifier.height(22.dp))
         Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
             AboutGroupedCard(
                 title = strings.appVersionLabel,
@@ -2396,157 +2454,59 @@ private fun AboutSettingsPage(
                 badgeText = null,
                 badgeBg = Color.Transparent,
                 badgeFg = Color.Unspecified,
-                shape = RoundedCornerShape(6.dp)
+                shape = bottomShape
             )
-            Surface(
+        }
+        Spacer(Modifier.height(14.dp))
+        Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+            val update = uiState.availableUpdate
+            SettingsMenuRow(
+                icon = Icons.Rounded.Refresh,
+                title = if (russian) "Проверить обновления" else "Check for updates",
+                subtitle = if (update == null) "GitHub Releases"
+                    else if (russian) "Доступно v${update.version}" else "v${update.version} available",
+                shape = topShape,
+                onClick = { if (update != null) onOpenUrl(update.releaseUrl) else onCheckUpdates() }
+            )
+            SettingsMenuRow(
+                icon = Icons.Rounded.Language,
+                title = strings.languageSectionTitle,
+                subtitle = uiState.settings.language.nativeLabel,
+                shape = bottomShape,
+                onClick = onOpenLanguage
+            )
+        }
+        Spacer(Modifier.height(14.dp))
+        Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+            SettingsMenuRow(
+                icon = null,
+                title = strings.telegramChannelLabel,
+                subtitle = "t.me/veyrowe",
+                shape = topShape,
                 onClick = { onOpenUrl("https://t.me/veyrowe") },
-                shape = RoundedCornerShape(6.dp),
-                color = MaterialTheme.colorScheme.surfaceContainerLow,
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 18.dp, vertical = 16.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = strings.telegramChannelLabel,
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.Medium
-                        )
-                        Spacer(Modifier.height(3.dp))
-                        Text(
-                            text = "t.me/veyrowe",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.primary,
-                            fontWeight = FontWeight.Medium
-                        )
-                    }
-                    Surface(
-                        shape = CircleShape,
-                        color = MaterialTheme.colorScheme.primaryContainer
-                    ) {
-                        Box(
-                            contentAlignment = Alignment.Center,
-                            modifier = Modifier.size(38.dp)
-                        ) {
-                            TelegramLogo(
-                                tint = MaterialTheme.colorScheme.onPrimaryContainer,
-                                modifier = Modifier.size(19.dp)
-                            )
-                        }
-                    }
-                }
-            }
-            Surface(
-                onClick = {
-                    val upd = uiState.availableUpdate
-                    if (upd != null) onOpenUrl(upd.releaseUrl) else onCheckUpdates()
-                },
-                shape = RoundedCornerShape(6.dp),
-                color = MaterialTheme.colorScheme.surfaceContainerLow,
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 18.dp, vertical = 16.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = "Проверить обновления",
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.Medium
-                        )
-                        Spacer(Modifier.height(3.dp))
-                        Text(
-                            text = uiState.availableUpdate?.let { "Доступно: v${it.version}" }
-                                ?: "GitHub Releases • v${BuildConfig.VERSION_NAME}",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = if (uiState.availableUpdate != null) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-                            fontWeight = FontWeight.Medium
-                        )
-                    }
-                    Surface(
-                        shape = CircleShape,
-                        color = if (uiState.availableUpdate != null) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.primaryContainer
-                    ) {
-                        Box(
-                            contentAlignment = Alignment.Center,
-                            modifier = Modifier.size(38.dp)
-                        ) {
-                            Icon(
-                                imageVector = Icons.Rounded.ArrowUpward,
-                                contentDescription = "Проверить обновления",
-                                tint = if (uiState.availableUpdate != null) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onPrimaryContainer,
-                                modifier = Modifier.size(18.dp)
-                            )
-                        }
-                    }
-                }
-            }
-            Surface(
+                logo = { tint, modifier -> TelegramLogo(tint, modifier) }
+            )
+            SettingsMenuRow(
+                icon = null,
+                title = "GitHub",
+                subtitle = "github.com/wemkk1/rele-xray",
+                shape = bottomShape,
                 onClick = { onOpenUrl("https://github.com/wemkk1/rele-xray") },
-                shape = RoundedCornerShape(topStart = 6.dp, topEnd = 6.dp, bottomStart = 22.dp, bottomEnd = 22.dp),
-                color = MaterialTheme.colorScheme.surfaceContainerLow,
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 18.dp, vertical = 16.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = "GitHub",
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.Medium
-                        )
-                        Spacer(Modifier.height(3.dp))
-                        Text(
-                            text = "github.com/wemkk1/rele-xray",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.primary,
-                            fontWeight = FontWeight.Medium
-                        )
-                    }
-                    Surface(
-                        shape = CircleShape,
-                        color = MaterialTheme.colorScheme.primaryContainer
-                    ) {
-                        Box(
-                            contentAlignment = Alignment.Center,
-                            modifier = Modifier.size(38.dp)
-                        ) {
-                            GitHubLogo(
-                                tint = MaterialTheme.colorScheme.onPrimaryContainer,
-                                modifier = Modifier.size(20.dp)
-                            )
-                        }
-                    }
-                }
-            }
+                logo = { tint, modifier -> GitHubLogo(tint, modifier) }
+            )
         }
-        FilledTonalButton(
-            onClick = onOpenBackup,
+        Spacer(Modifier.height(14.dp))
+        SettingsMenuRow(
+            icon = Icons.Rounded.Save,
+            title = if (russian) "Резервная копия серверов" else "Server backup",
+            subtitle = if (russian) "Экспорт и восстановление" else "Export and restore",
             shape = RoundedCornerShape(22.dp),
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            Text(if (uiState.settings.language == AppLanguage.RU) "Резервная копия серверов" else "Server backup")
-        }
-        com.veyro.vpn.ui.components.SettingsTransferCard(
-            russian = uiState.settings.language == AppLanguage.RU
+            onClick = onOpenBackup
         )
+        Spacer(Modifier.height(8.dp))
+        com.veyro.vpn.ui.components.SettingsTransferCard(russian = russian)
     }
 }
-
 
 @Composable
 private fun CloudflareLogo(tint: Color, modifier: Modifier = Modifier) {

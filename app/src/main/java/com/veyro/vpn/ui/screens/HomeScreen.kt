@@ -290,13 +290,13 @@ private fun HomeConnectionDetails(
                 }
                 if (settings.homeShowPing) {
                     val pingText = when {
-                        tunnelPingMs == null -> "GET"
-                        tunnelPingMs == 0L -> "GET …"
+                        tunnelPingMs == null -> "…"
+                        tunnelPingMs == 0L -> "…"
                         tunnelPingMs < 0L -> if (russian) "нет пинга" else "no ping"
-                        russian -> "GET $tunnelPingMs мс"
-                        else -> "GET $tunnelPingMs ms"
+                        russian -> "$tunnelPingMs мс"
+                        else -> "$tunnelPingMs ms"
                     }
-                    MetaBadge(text = pingText, onClick = onPingTunnel)
+                    MetaBadge(text = pingText, onClick = onPingTunnel, highLatency = (tunnelPingMs ?: 0L) > 400L)
                 }
             }
         } else {
@@ -326,14 +326,23 @@ private fun MetaBadge(
     text: String,
     onClick: (() -> Unit)? = null,
     connected: Boolean = false,
-    icon: ImageVector? = null
+    icon: ImageVector? = null,
+    highLatency: Boolean = false
 ) {
     val colors = MaterialTheme.colorScheme
     Surface(
         modifier = if (onClick == null) Modifier else Modifier.clip(RoundedCornerShape(8.dp)).clickable(onClick = onClick),
         shape = RoundedCornerShape(8.dp),
-        color = if (connected) colors.primaryContainer else colors.surfaceContainerHigh,
-        contentColor = if (connected) colors.onPrimaryContainer else colors.onSurfaceVariant
+        color = when {
+            highLatency -> colors.errorContainer
+            connected -> colors.primaryContainer
+            else -> colors.surfaceContainerHigh
+        },
+        contentColor = when {
+            highLatency -> colors.onErrorContainer
+            connected -> colors.onPrimaryContainer
+            else -> colors.onSurfaceVariant
+        }
     ) {
         Row(
             modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp),
@@ -520,7 +529,7 @@ private fun BottomConnectPill(
                     for (step in 0..120) {
                         val fraction = step / 120f
                         val x = strokeWidth / 2 + fraction * (size.width - strokeWidth)
-                        val y = center.y + amplitudePx * kotlin.math.sin(fraction * 20 * kotlin.math.PI - (phase?.value ?: 0f)).toFloat()
+                        val y = center.y + amplitudePx * kotlin.math.sin(fraction * 20 * kotlin.math.PI + (phase?.value ?: 0f)).toFloat()
                         if (step == 0) path.moveTo(x, y) else path.lineTo(x, y)
                     }
                     drawPath(path, stripeColor, style = Stroke(strokeWidth, cap = StrokeCap.Round))
