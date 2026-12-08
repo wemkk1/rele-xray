@@ -31,6 +31,10 @@ import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
+import com.veyro.vpn.ui.screens.SpeedTestPage
+import com.veyro.vpn.ui.screens.AllowlistPage
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.widthIn
@@ -226,6 +230,9 @@ class MainActivity : ComponentActivity() {
                 fontStyle = uiState.settings.fontStyle
             ) {
                 var selectedTab by rememberSaveable { mutableIntStateOf(0) }
+                androidx.activity.compose.BackHandler(enabled = selectedTab == 4 || selectedTab == 5) {
+                    selectedTab = 0
+                }
                 var hideBottomNav by remember { mutableStateOf(false) }
                 LaunchedEffect(selectedTab) {
                     if (selectedTab != 3) hideBottomNav = false
@@ -462,6 +469,23 @@ class MainActivity : ComponentActivity() {
                                         onResetTraffic = viewModel::resetTotalTraffic
                                     )
 
+                                    4 -> Box(Modifier.fillMaxSize().statusBarsPadding()) {
+                                        SpeedTestPage(
+                                            uiState = uiState,
+                                            onStart = viewModel::startSpeedTest,
+                                            onStop = viewModel::stopSpeedTest,
+                                            onRefreshProvider = viewModel::refreshSpeedTestProvider,
+                                            onClearHistory = viewModel::clearSpeedTestHistory,
+                                            onBack = { selectedTab = 0 }
+                                        )
+                                    }
+                                    5 -> Box(Modifier.fillMaxSize().statusBarsPadding()) {
+                                        AllowlistPage(
+                                            russian = uiState.settings.language == com.veyro.vpn.domain.model.AppLanguage.RU,
+                                            onBack = { selectedTab = 0 }
+                                        )
+                                    }
+
                                     3 -> SettingsScreen(
                                         uiState = uiState,
                                         onSetPingMethod = viewModel::setPingMethod,
@@ -529,6 +553,7 @@ class MainActivity : ComponentActivity() {
                                     serversLabel = strings.navServers,
                                     statsLabel = strings.navStats,
                                     settingsLabel = strings.navSettings,
+                                    allowlistLabel = if (uiState.settings.language == com.veyro.vpn.domain.model.AppLanguage.RU) "Белые списки" else "Allowlist",
                                     onSelectTab = { selectedTab = it }
                                 )
                             }
@@ -576,12 +601,14 @@ private fun FloatingPillBottomNav(
     serversLabel: String,
     statsLabel: String,
     settingsLabel: String,
+    allowlistLabel: String,
     onSelectTab: (Int) -> Unit,
     modifier: Modifier = Modifier
 ) {
     val barShape = CircleShape
+    val compact = androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp < 480
     Row(
-        modifier = modifier.fillMaxWidth(),
+        modifier = modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
         horizontalArrangement = Arrangement.Center,
         verticalAlignment = Alignment.CenterVertically
     ) {
@@ -593,45 +620,74 @@ private fun FloatingPillBottomNav(
         ) {
             Row(
                 modifier = Modifier.padding(horizontal = 7.dp, vertical = 7.dp),
-                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                horizontalArrangement = Arrangement.spacedBy(if (compact) 0.dp else 4.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 NavPillItem(
+                    showLabel = !compact,
                     selected = selectedTab == 0,
                     icon = if (selectedTab == 0) R.drawable.ic_chumpy_home_fill else R.drawable.ic_chumpy_home,
                     label = homeLabel,
                     onClick = { onSelectTab(0) }
                 )
                 NavPillItem(
+                    showLabel = !compact,
                     selected = selectedTab == 1,
                     icon = R.drawable.ic_chumpy_language,
                     label = serversLabel,
                     onClick = { onSelectTab(1) }
                 )
                 NavPillItem(
+                    showLabel = !compact,
                     selected = selectedTab == 2,
                     icon = R.drawable.ic_chumpy_stats,
                     label = statsLabel,
                     onClick = { onSelectTab(2) }
                 )
+                NavPillItem(
+                    showLabel = !compact,
+                    selected = selectedTab == 4,
+                    icon = R.drawable.ic_nav_speedtest,
+                    label = "SpeedTest",
+                    onClick = { onSelectTab(4) }
+                )
+                NavPillItem(
+                    showLabel = !compact,
+                    selected = selectedTab == 5,
+                    icon = R.drawable.ic_nav_allowlist,
+                    label = allowlistLabel,
+                    onClick = { onSelectTab(5) }
+                )
+                if (compact) {
+                    NavPillItem(
+                        selected = selectedTab == 3,
+                        icon = R.drawable.ic_chumpy_settings,
+                        label = settingsLabel,
+                        showLabel = false,
+                        onClick = { onSelectTab(3) }
+                    )
+                }
             }
         }
 
-        Spacer(modifier = Modifier.width(10.dp))
+        if (!compact) {
+            Spacer(modifier = Modifier.width(10.dp))
 
-        FrostedPillSurface(
-            shape = barShape,
-            containerColor = MaterialTheme.colorScheme.surfaceContainer,
-            blurPercent = blurPercent,
-            backdropLayer = backdropLayer
-        ) {
-            Box(modifier = Modifier.padding(horizontal = 7.dp, vertical = 7.dp)) {
-                NavPillItem(
-                    selected = selectedTab == 3,
-                    icon = R.drawable.ic_chumpy_settings,
-                    label = settingsLabel,
-                    onClick = { onSelectTab(3) }
-                )
+            FrostedPillSurface(
+                shape = barShape,
+                containerColor = MaterialTheme.colorScheme.surfaceContainer,
+                blurPercent = blurPercent,
+                backdropLayer = backdropLayer
+            ) {
+                Box(modifier = Modifier.padding(horizontal = 7.dp, vertical = 7.dp)) {
+                    NavPillItem(
+                        showLabel = !compact,
+                        selected = selectedTab == 3,
+                        icon = R.drawable.ic_chumpy_settings,
+                        label = settingsLabel,
+                        onClick = { onSelectTab(3) }
+                    )
+                }
             }
         }
     }
@@ -712,7 +768,8 @@ private fun NavPillItem(
     selected: Boolean,
     icon: Int,
     label: String,
-    onClick: () -> Unit
+    onClick: () -> Unit,
+    showLabel: Boolean = true
 ) {
     val pillBg by animateColorAsState(
         targetValue = if (selected) MaterialTheme.colorScheme.primaryContainer else Color.Transparent,
@@ -754,7 +811,7 @@ private fun NavPillItem(
                 modifier = Modifier.size(21.dp).graphicsLayer { scaleX = iconScale; scaleY = iconScale }
             )
             AnimatedVisibility(
-                visible = selected,
+                visible = selected && showLabel,
                 enter = expandHorizontally(tween(160), expandFrom = Alignment.Start) + fadeIn(tween(140)),
                 exit = shrinkHorizontally(tween(150), shrinkTowards = Alignment.Start) + fadeOut(tween(100))
             ) {

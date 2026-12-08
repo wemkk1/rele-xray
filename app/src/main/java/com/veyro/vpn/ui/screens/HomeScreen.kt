@@ -4,6 +4,10 @@ import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
@@ -500,6 +504,14 @@ private fun BottomConnectPill(
             } else if (status == VpnStatus.DISCONNECTED && retryLabel != null) {
                 Text(retryLabel, color = contentColor, style = MaterialTheme.typography.titleMedium)
             } else {
+                val phase = if (status == VpnStatus.CONNECTED) {
+                    rememberInfiniteTransition(label = "vpnTravel").animateFloat(
+                        initialValue = 0f,
+                        targetValue = (2 * kotlin.math.PI).toFloat(),
+                        animationSpec = infiniteRepeatable(tween(1000, easing = LinearEasing)),
+                        label = "vpnTravelPhase"
+                    )
+                } else null
                 Canvas(Modifier.fillMaxWidth().padding(horizontal = 22.dp).height(22.dp)) {
                     val strokeWidth = 5.dp.toPx()
                     if (size.width <= strokeWidth) return@Canvas
@@ -508,7 +520,7 @@ private fun BottomConnectPill(
                     for (step in 0..120) {
                         val fraction = step / 120f
                         val x = strokeWidth / 2 + fraction * (size.width - strokeWidth)
-                        val y = center.y + amplitudePx * kotlin.math.sin(fraction * 20 * kotlin.math.PI).toFloat()
+                        val y = center.y + amplitudePx * kotlin.math.sin(fraction * 20 * kotlin.math.PI - (phase?.value ?: 0f)).toFloat()
                         if (step == 0) path.moveTo(x, y) else path.lineTo(x, y)
                     }
                     drawPath(path, stripeColor, style = Stroke(strokeWidth, cap = StrokeCap.Round))

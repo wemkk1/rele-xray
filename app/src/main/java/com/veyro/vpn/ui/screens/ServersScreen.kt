@@ -880,7 +880,7 @@ private fun SubscriptionStackCard(
             )
             .animateContentSize(spring(stiffness = Spring.StiffnessMediumLow))
     ) {
-        Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
+        Column(modifier = Modifier.padding(horizontal = 14.dp, vertical = 9.dp)) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically
@@ -892,7 +892,7 @@ private fun SubscriptionStackCard(
                     Box(
                         contentAlignment = Alignment.Center,
                         modifier = Modifier
-                            .size(if (featured) 48.dp else 44.dp)
+                            .size(if (featured) 42.dp else 40.dp)
                             .clip(if (isActive) RoundedCornerShape(14.dp) else CircleShape)
                             .background(
                                 if (featured) MaterialTheme.colorScheme.primaryContainer
@@ -924,12 +924,12 @@ private fun SubscriptionStackCard(
                             onClick = onRefresh,
                             containerColor = MaterialTheme.colorScheme.primaryContainer,
                             contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
-                            size = 44.dp
+                            size = 40.dp
                         )
                     }
                 }
 
-                Spacer(Modifier.width(14.dp))
+                Spacer(Modifier.width(10.dp))
 
                 Column(modifier = Modifier.weight(1f)) {
                     Row(

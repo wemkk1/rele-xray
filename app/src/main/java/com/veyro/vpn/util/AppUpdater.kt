@@ -51,12 +51,10 @@ internal object AppUpdater {
         require(!root.optBoolean("draft") && !root.optBoolean("prerelease"))
         val tag = root.getString("tag_name")
         require(Regex("v[0-9]+(?:[.][0-9]+){2,3}").matches(tag)) { "Invalid release tag" }
-        val variant = if (BuildConfig.DEBUG) "-debug" else ""
-        val assetName = "rele-$tag-universal$variant.apk"
         val assets = root.getJSONArray("assets")
-        val asset = (0 until assets.length()).map { assets.getJSONObject(it) }.single {
-            it.getString("name") == assetName
-        }
+        val releaseAssets = (0 until assets.length()).map { assets.getJSONObject(it) }
+        val assetName = UpdateAssetSelector.select(releaseAssets.map { it.getString("name") }, tag, BuildConfig.DEBUG)
+        val asset = releaseAssets.single { it.getString("name") == assetName }
         val url = asset.getString("browser_download_url")
         val expectedSize = asset.getLong("size")
         require(url == "$REPO$tag/$assetName" && expectedSize in 1..MAX_BYTES)

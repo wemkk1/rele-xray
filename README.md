@@ -5,6 +5,12 @@ and debug APKs for arm64-v8a, armeabi-v7a, and universal devices.
 
 Modern Android VPN client powered by **Xray-core** (`libXray`) and a custom **Rust TUN bridge** (`netstack-smoltcp` + `tun2`) with a **Material 3 Expressive** UI.
 
+## What's new in 0.16.3
+
+- Fixed in-app update downloads to recognize the current release and debug APK names. Legacy universal filenames remain supported; package, version, checksum (when supplied by GitHub), and signing-certificate checks remain enforced.
+- The connected wave travels to the right. Subscription cards are more compact, and settings use grouped sections with animated press feedback.
+- SpeedTest and the allowlist check now have their own bottom navigation tabs. Compact screens show all six tabs as icons in a single bar.
+
 ## What's new in 0.15.2
 
 - The home screen groups the greeting, network details, current server and connection button at the bottom. The IP, connection time and ping have individual visibility switches.

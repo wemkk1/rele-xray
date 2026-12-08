@@ -43,6 +43,7 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -438,7 +439,7 @@ private fun SettingsRootPage(
             )
 
 
-            SettingsGroupLabel(if (russian) "Подключение и диагностика" else "Connection and diagnostics")
+            SettingsGroupLabel(if (russian) "Подключение" else "Connection")
 
             val pingSubSummary = if (settings.pingMethod == PingMethod.GET || settings.pingMethod == PingMethod.HEAD) {
                 val modeTxt = when (settings.httpPingMode) {
@@ -463,36 +464,8 @@ private fun SettingsRootPage(
                 icon = Icons.Rounded.Speed,
                 title = strings.pingSectionTitle,
                 subtitle = pingSubSummary,
-                shape = RoundedCornerShape(6.dp),
-                onClick = { onNavigate(SettingsPage.PING) }
-            )
-
-            SettingsMenuRow(
-                icon = Icons.Rounded.Wifi,
-                title = if (russian) "Проверка белых списков" else "Allowlist check",
-                subtitle = if (russian) "Доступность доменов по TCP и ICMP" else "Domain reachability over TCP and ICMP",
-                shape = RoundedCornerShape(6.dp),
-                onClick = { onNavigate(SettingsPage.NETWORK_RESTRICTIONS) }
-            )
-
-            val stState = uiState.speedTestState
-            val speedTestSub = if (stState.downloadMbps != null && stState.uploadMbps != null) {
-                String.format(
-                    Locale.getDefault(),
-                    "↓ %.1f · ↑ %.1f %s",
-                    stState.downloadMbps,
-                    stState.uploadMbps,
-                    strings.speedTestMbpsUnit
-                )
-            } else {
-                strings.speedTestSubtitle
-            }
-            SettingsMenuRow(
-                icon = Icons.Rounded.NetworkCheck,
-                title = strings.speedTestTitle,
-                subtitle = speedTestSub,
                 shape = RoundedCornerShape(6.dp, 6.dp, 22.dp, 22.dp),
-                onClick = { onNavigate(SettingsPage.SPEEDTEST) }
+                onClick = { onNavigate(SettingsPage.PING) }
             )
 
             Spacer(Modifier.height(9.dp))
@@ -525,11 +498,19 @@ private fun SettingsMenuRow(
     shape: RoundedCornerShape,
     onClick: () -> Unit
 ) {
+    val interactions = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
+    val pressed by interactions.collectIsPressedAsState()
+    val scale by animateFloatAsState(
+        targetValue = if (pressed) 0.985f else 1f,
+        animationSpec = spring(dampingRatio = Spring.DampingRatioNoBouncy),
+        label = "settingsRowPress"
+    )
     Surface(
         onClick = onClick,
+        interactionSource = interactions,
         shape = shape,
         color = MaterialTheme.colorScheme.surfaceContainerLow,
-        modifier = Modifier.fillMaxWidth()
+        modifier = Modifier.fillMaxWidth().scale(scale)
     ) {
         Row(
             modifier = Modifier
@@ -537,12 +518,28 @@ private fun SettingsMenuRow(
                 .padding(horizontal = 16.dp, vertical = 16.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.bodyLarge,
+                    fontWeight = FontWeight.Medium,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Spacer(Modifier.height(2.dp))
+                Text(
+                    text = subtitle,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+            Spacer(Modifier.width(16.dp))
             Box(
-                contentAlignment = Alignment.Center,
-                modifier = Modifier
-                    .size(44.dp)
-                    .clip(RoundedCornerShape(14.dp))
-                    .background(MaterialTheme.colorScheme.primaryContainer)
+                Modifier.size(44.dp).clip(RoundedCornerShape(14.dp))
+                    .background(MaterialTheme.colorScheme.primaryContainer),
+                contentAlignment = Alignment.Center
             ) {
                 Icon(
                     imageVector = icon,
@@ -551,30 +548,14 @@ private fun SettingsMenuRow(
                     modifier = Modifier.size(22.dp)
                 )
             }
-            Spacer(Modifier.width(16.dp))
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = title,
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Medium,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis
-                )
-                Spacer(Modifier.height(2.dp))
-                Text(
-                    text = subtitle,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis
-                )
-            }
-            Icon(
-                imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.onSurfaceVariant
-            )
         }
+    }
+}
+
+@Composable
+internal fun AllowlistPage(russian: Boolean, onBack: () -> Unit) {
+    SubpageScaffold(if (russian) "Проверка белых списков" else "Allowlist check", onBack) {
+        NetworkRestrictionsContent(russian)
     }
 }
 
@@ -3198,7 +3179,7 @@ private fun PerAppProxyPage(
 }
 
 @Composable
-private fun SpeedTestPage(
+internal fun SpeedTestPage(
     uiState: MainUiState,
     onStart: () -> Unit,
     onStop: () -> Unit,
