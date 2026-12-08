@@ -449,10 +449,6 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    suspend fun getXrayJsonForServer(server: ServerConfig): String {
-        return repository.buildDisplayXrayJson(server)
-    }
-
     fun selectServer(serverId: String) {
         viewModelScope.launch {
             val prevId = repository.selectedServerId.first()

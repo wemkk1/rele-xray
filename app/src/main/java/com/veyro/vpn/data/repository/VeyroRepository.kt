@@ -66,10 +66,6 @@ class VeyroRepository(
         encodeDefaults = true
     }
 
-    private val prettyJson = Json {
-        prettyPrint = true
-    }
-
     @Serializable
     private data class SubscriptionPayloadDto(
         val title: String? = null,
@@ -132,45 +128,6 @@ class VeyroRepository(
 
     suspend fun getServerById(id: String): ServerConfig? =
         dao.getServerById(id)?.toDomain()
-
-    suspend fun buildDisplayXrayJson(server: ServerConfig): String = withContext(Dispatchers.IO) {
-        if (!server.nativeConfigFormat.isNullOrBlank()) return@withContext ""
-        val candidateJson = server.rawXrayJson?.trim()?.takeIf { it.startsWith("{") }
-            ?: server.rawUri.trim().takeIf { it.startsWith("{") }
-        if (candidateJson != null) {
-            val pretty = runCatching {
-                val elem = json.parseToJsonElement(candidateJson)
-                prettyJson.encodeToString(kotlinx.serialization.json.JsonElement.serializer(), elem)
-            }.getOrNull()
-            if (!pretty.isNullOrBlank()) return@withContext pretty
-        }
-        val settings = getSettings()
-        if (server.isBalancer) {
-            val resolved = resolveBalancerForVpn(server)
-            if (resolved.members.isNotEmpty()) {
-                return@withContext VeyroCore.buildXrayBalancerConfigWithRouting(
-                    membersJson = json.encodeToString(resolved.members),
-                    strategy = resolved.strategy,
-                    probeUrl = settings.pingTestUrl,
-                    enableTun = false,
-                    socksPort = 10808,
-                    httpPort = 10809,
-                    apiPort = 10085,
-                    bypassRu = settings.bypassRuTraffic,
-                    bypassCn = settings.bypassCnTraffic
-                )
-            }
-        }
-        VeyroCore.buildXrayConfigWithRouting(
-            serverJson = json.encodeToString(server),
-            enableTun = false,
-            socksPort = 10808,
-            httpPort = 10809,
-            apiPort = 10085,
-            bypassRu = settings.bypassRuTraffic,
-            bypassCn = settings.bypassCnTraffic
-        )
-    }
 
     suspend fun selectServer(serverId: String) {
         prefs.setSelectedServerId(serverId)

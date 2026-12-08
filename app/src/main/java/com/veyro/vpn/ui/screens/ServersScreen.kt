@@ -42,15 +42,11 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.foundation.horizontalScroll
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.Sort
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material.icons.rounded.Code
 import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.NetworkCheck
 import androidx.compose.material.icons.rounded.ContentPaste
@@ -107,7 +103,6 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalClipboardManager
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -144,7 +139,6 @@ fun ServersScreen(
     onImportFromFile: () -> Unit,
     onScanQr: () -> Unit,
     onOpenUrl: (String) -> Unit,
-    onGetXrayJson: suspend (ServerConfig) -> String,
     onRefreshSubscription: (String) -> Unit,
     onPingSubscription: (String) -> Unit,
     onTogglePinSubscription: (String) -> Unit,
@@ -169,9 +163,6 @@ fun ServersScreen(
     var subsSectionExpanded by rememberSaveable { mutableStateOf(false) }
     var showAddControls by rememberSaveable { mutableStateOf(false) }
     var showAnnounce by rememberSaveable { mutableStateOf(false) }
-    var showXrayJson by rememberSaveable { mutableStateOf(false) }
-    var xrayJsonPreview by remember { mutableStateOf<String?>(null) }
-    var jsonCopied by remember { mutableStateOf(false) }
     fun copySensitiveText(text: String) {
         val clip = android.content.ClipData.newPlainText("Rele", text)
         clip.description.extras = android.os.PersistableBundle().apply {
@@ -213,20 +204,6 @@ fun ServersScreen(
             ServerSortMode.NAME -> raw.sortedBy { extractLeadingTwemoji(it.name).second.lowercase() }
         }
         sorted.sortedByDescending { it.id in pinned }
-    }
-
-    val previewServer = remember(uiState.selectedServer, displayedServers) {
-        val sel = uiState.selectedServer
-        if (sel != null && displayedServers.any { it.id == sel.id }) sel else displayedServers.firstOrNull()
-    }
-
-    LaunchedEffect(showXrayJson, previewServer?.id, previewServer?.rawUri) {
-        if (showXrayJson && previewServer != null) {
-            jsonCopied = false
-            xrayJsonPreview = onGetXrayJson(previewServer)
-        } else {
-            xrayJsonPreview = null
-        }
     }
 
     val chevronRotation by animateFloatAsState(
@@ -670,31 +647,6 @@ fun ServersScreen(
                                 }
                             }
 
-                            Surface(
-                                onClick = { if (previewServer != null) showXrayJson = !showXrayJson },
-                                enabled = previewServer != null,
-                                shape = CircleShape,
-                                color = if (showXrayJson && previewServer != null) {
-                                    MaterialTheme.colorScheme.primaryContainer
-                                } else {
-                                    MaterialTheme.colorScheme.surfaceContainerLow
-                                },
-                                modifier = Modifier.size(width = 44.dp, height = 38.dp)
-                            ) {
-                                Box(contentAlignment = Alignment.Center) {
-                                    Icon(
-                                        imageVector = Icons.Rounded.Code,
-                                        contentDescription = strings.xrayJsonBtn,
-                                        tint = if (previewServer != null) {
-                                            MaterialTheme.colorScheme.onSurface
-                                        } else {
-                                            MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f)
-                                        },
-                                        modifier = Modifier.size(19.dp)
-                                    )
-                                }
-                            }
-
                             // "Серверов: N" pill -> pings servers of active subscription
                             Surface(
                                 onClick = { if (!isPingingSub && displayedServers.isNotEmpty()) onPingSubscription(activeSub.id) },
@@ -784,82 +736,6 @@ fun ServersScreen(
                             }
                         }
 
-                        AnimatedVisibility(visible = showXrayJson && !xrayJsonPreview.isNullOrBlank()) {
-                            val jsonText = xrayJsonPreview.orEmpty()
-                            Surface(
-                                shape = RoundedCornerShape(22.dp),
-                                color = MaterialTheme.colorScheme.surfaceContainerLow,
-                                modifier = Modifier.fillMaxWidth()
-                            ) {
-                                Column(modifier = Modifier.padding(14.dp)) {
-                                    Row(
-                                        modifier = Modifier.fillMaxWidth(),
-                                        horizontalArrangement = Arrangement.SpaceBetween,
-                                        verticalAlignment = Alignment.CenterVertically
-                                    ) {
-                                        TwemojiText(
-                                            text = previewServer?.name.orEmpty(),
-                                            style = MaterialTheme.typography.labelLarge,
-                                            fontWeight = FontWeight.SemiBold,
-                                            color = MaterialTheme.colorScheme.onSurface,
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis,
-                                            modifier = Modifier.weight(1f)
-                                        )
-                                        Spacer(Modifier.width(8.dp))
-                                        Surface(
-                                            onClick = {
-                                                copySensitiveText(jsonText)
-                                                jsonCopied = true
-                                            },
-                                            shape = CircleShape,
-                                            color = if (jsonCopied) {
-                                                MaterialTheme.colorScheme.primaryContainer
-                                            } else {
-                                                MaterialTheme.colorScheme.surfaceContainerHigh
-                                            }
-                                        ) {
-                                            Row(
-                                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
-                                                verticalAlignment = Alignment.CenterVertically,
-                                                horizontalArrangement = Arrangement.spacedBy(4.dp)
-                                            ) {
-                                                Icon(
-                                                    imageVector = if (jsonCopied) Icons.Rounded.Check else Icons.Rounded.ContentCopy,
-                                                    contentDescription = null,
-                                                    modifier = Modifier.size(14.dp)
-                                                )
-                                                if (jsonCopied) {
-                                                    Text(
-                                                        text = strings.copiedLabel,
-                                                        style = MaterialTheme.typography.labelSmall
-                                                    )
-                                                }
-                                            }
-                                        }
-                                    }
-                                    Spacer(Modifier.height(8.dp))
-                                    Box(
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .height(210.dp)
-                                            .clip(RoundedCornerShape(14.dp))
-                                            .background(MaterialTheme.colorScheme.surfaceContainerHigh)
-                                            .verticalScroll(rememberScrollState())
-                                            .horizontalScroll(rememberScrollState())
-                                            .padding(12.dp)
-                                    ) {
-                                        Text(
-                                            text = jsonText,
-                                            fontFamily = FontFamily.Monospace,
-                                            fontSize = 11.sp,
-                                            lineHeight = 15.sp,
-                                            color = MaterialTheme.colorScheme.onSurface
-                                        )
-                                    }
-                                }
-                            }
-                        }
                     }
                 }
             }

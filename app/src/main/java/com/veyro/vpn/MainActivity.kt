@@ -434,7 +434,6 @@ class MainActivity : ComponentActivity() {
                                         },
                                         onScanQr = launchQrScanner,
                                         onOpenUrl = openExternalUrl,
-                                        onGetXrayJson = viewModel::getXrayJsonForServer,
                                         onRefreshSubscription = viewModel::refreshSubscription,
                                         onPingSubscription = viewModel::pingSubscription,
                                         onTogglePinSubscription = viewModel::toggleSubscriptionPinned,

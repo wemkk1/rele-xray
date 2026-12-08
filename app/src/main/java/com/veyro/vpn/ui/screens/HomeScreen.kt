@@ -6,7 +6,6 @@ import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.infiniteRepeatable
@@ -18,6 +17,7 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -41,6 +41,7 @@ import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.PowerSettingsNew
 import androidx.compose.material.icons.rounded.Public
 import androidx.compose.material.icons.rounded.QrCodeScanner
+import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -64,8 +65,13 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -147,7 +153,7 @@ fun HomeScreen(
         Spacer(Modifier.weight(1f))
         Spacer(modifier = Modifier.height(12.dp))
 
-        Text("Rele", style = MaterialTheme.typography.headlineSmall,
+        Text("Rele", style = MaterialTheme.typography.titleLarge,
             modifier = Modifier.padding(bottom = 6.dp),
             color = MaterialTheme.colorScheme.primary)
         val hour = java.time.Instant.ofEpochMilli(nowMs).atZone(java.time.ZoneId.systemDefault()).hour
@@ -157,24 +163,9 @@ fun HomeScreen(
             in 17..22 -> strings.greetingEvening
             else -> strings.greetingNight
         }
-        Text(greeting, style = MaterialTheme.typography.displaySmall,
-            fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onBackground)
-        Spacer(Modifier.height(8.dp))
-        HomeConnectionDetails(
-            status = uiState.vpnStatus,
-            settings = uiState.settings,
-            connectedSinceMs = uiState.trafficStats.connectedSinceMs,
-            nowMs = nowMs,
-            externalIp = uiState.externalIp,
-            tunnelPingMs = uiState.tunnelPingMs,
-            onPingTunnel = onPingTunnel,
-            availableUpdate = uiState.availableUpdate,
-            onOpenUrl = onOpenUrl,
-            updateProgress = updateProgress,
-            russian = russian
-        )
-
-        Spacer(modifier = Modifier.height(12.dp))
+        Text(greeting, style = MaterialTheme.typography.displayMedium,
+            fontWeight = FontWeight.Normal, color = MaterialTheme.colorScheme.onBackground)
+        Spacer(Modifier.height(14.dp))
 
         AnimatedVisibility(
             visible = uiState.subscriptions.isEmpty() && uiState.selectedServer == null,
@@ -228,15 +219,37 @@ fun HomeScreen(
             }
         }
 
-        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            serverCard()
+        Surface(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(28.dp),
+            color = MaterialTheme.colorScheme.surfaceContainerLow
+        ) {
+            Column(
+                modifier = Modifier.padding(10.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                HomeConnectionDetails(
+                    status = uiState.vpnStatus,
+                    settings = uiState.settings,
+                    connectedSinceMs = uiState.trafficStats.connectedSinceMs,
+                    nowMs = nowMs,
+                    externalIp = uiState.externalIp,
+                    tunnelPingMs = uiState.tunnelPingMs,
+                    onPingTunnel = onPingTunnel,
+                    availableUpdate = uiState.availableUpdate,
+                    onOpenUrl = onOpenUrl,
+                    updateProgress = updateProgress,
+                    russian = russian
+                )
+                serverCard()
 
-            BottomConnectPill(
-                status = uiState.vpnStatus,
-                enabled = hasServer,
-                retryLabel = if (retry) (if (russian) "Повторить" else "Retry") else null,
-                onClick = onToggleVpn
-            )
+                BottomConnectPill(
+                    status = uiState.vpnStatus,
+                    enabled = hasServer,
+                    retryLabel = if (retry) (if (russian) "Повторить" else "Retry") else null,
+                    onClick = onToggleVpn
+                )
+            }
         }
 
         Spacer(modifier = Modifier.height(104.dp))
@@ -262,34 +275,40 @@ private fun HomeConnectionDetails(
     val showTime = settings.homeShowTime && connected && connectedSinceMs > 0L
     val showIp = settings.homeShowIp && !externalIp.isNullOrBlank()
     val showPing = settings.homeShowPing && connected
+    val strings = LocalStrings.current
     Column {
-        if (connected || showIp) {
-            FlowRow(
-                horizontalArrangement = Arrangement.spacedBy(5.dp),
-                verticalArrangement = Arrangement.spacedBy(5.dp)
+        FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(5.dp),
+            verticalArrangement = Arrangement.spacedBy(5.dp)
+        ) {
+            MetaBadge(
+                text = when (status) {
+                    VpnStatus.CONNECTED -> strings.connected
+                    VpnStatus.CONNECTING -> strings.connecting
+                    VpnStatus.DISCONNECTED -> strings.disconnected
+                },
+                connected = connected
+            )
+            AnimatedVisibility(showTime,
+                enter = fadeIn(), exit = fadeOut()) {
+                val elapsed = (nowMs - connectedSinceMs).coerceAtLeast(0L)
+                MetaBadge(text = TrafficFormatter.formatDuration(elapsed), icon = Icons.Rounded.Schedule)
+            }
+            AnimatedVisibility(
+                showIp,
+                enter = fadeIn(), exit = fadeOut()
             ) {
-                if (connected) MetaBadge(text = LocalStrings.current.connected, connected = true)
-                AnimatedVisibility(showTime,
-                    enter = fadeIn(), exit = fadeOut()) {
-                    val elapsed = (nowMs - connectedSinceMs).coerceAtLeast(0L)
-                    MetaBadge(text = TrafficFormatter.formatDuration(elapsed))
+                MetaBadge(text = externalIp.orEmpty())
+            }
+            if (showPing) {
+                val pingText = when {
+                    tunnelPingMs == null -> if (russian) "Пинг" else "Ping"
+                    tunnelPingMs == 0L -> "…"
+                    tunnelPingMs < 0L -> if (russian) "нет пинга" else "no ping"
+                    russian -> "$tunnelPingMs мс"
+                    else -> "$tunnelPingMs ms"
                 }
-                AnimatedVisibility(
-                    showIp,
-                    enter = fadeIn(), exit = fadeOut()
-                ) {
-                    MetaBadge(text = externalIp.orEmpty())
-                }
-                if (showPing) {
-                    val pingText = when {
-                        tunnelPingMs == null -> if (russian) "Пинг" else "Ping"
-                        tunnelPingMs == 0L -> "…"
-                        tunnelPingMs < 0L -> if (russian) "нет пинга" else "no ping"
-                        russian -> "$tunnelPingMs мс"
-                        else -> "$tunnelPingMs ms"
-                    }
-                    MetaBadge(text = pingText, onClick = onPingTunnel)
-                }
+                MetaBadge(text = pingText, onClick = onPingTunnel)
             }
         }
         if (availableUpdate != null || updateProgress != null) {
@@ -312,7 +331,12 @@ private fun HomeConnectionDetails(
 }
 
 @Composable
-private fun MetaBadge(text: String, onClick: (() -> Unit)? = null, connected: Boolean = false) {
+private fun MetaBadge(
+    text: String,
+    onClick: (() -> Unit)? = null,
+    connected: Boolean = false,
+    icon: ImageVector? = null
+) {
     val colors = MaterialTheme.colorScheme
     Surface(
         modifier = if (onClick == null) Modifier else Modifier.clip(RoundedCornerShape(8.dp)).clickable(onClick = onClick),
@@ -326,6 +350,7 @@ private fun MetaBadge(text: String, onClick: (() -> Unit)? = null, connected: Bo
             verticalAlignment = Alignment.CenterVertically
         ) {
             if (connected) Box(Modifier.size(6.dp).background(colors.onPrimaryContainer, CircleShape))
+            icon?.let { Icon(it, contentDescription = null, modifier = Modifier.size(14.dp)) }
             Text(
                 text = text,
                 maxLines = 1,
@@ -349,8 +374,8 @@ private fun SelectedServerCard(
 
     Surface(
         onClick = onClick,
-        shape = RoundedCornerShape(topStart = 26.dp, topEnd = 26.dp, bottomStart = 8.dp, bottomEnd = 8.dp),
-        color = MaterialTheme.colorScheme.surfaceContainerLow,
+        shape = RoundedCornerShape(20.dp),
+        color = MaterialTheme.colorScheme.surfaceContainer,
         modifier = Modifier.fillMaxWidth()
     ) {
         Row(
@@ -473,13 +498,12 @@ private fun BottomConnectPill(
         animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy),
         label = "connectPillScale"
     )
-    val topCorner = 8.dp
 
     Surface(
         onClick = onClick,
         enabled = enabled,
         interactionSource = interaction,
-        shape = RoundedCornerShape(topStart = topCorner, topEnd = topCorner, bottomStart = 28.dp, bottomEnd = 28.dp),
+        shape = CircleShape,
         color = buttonColor,
         modifier = Modifier
             .fillMaxWidth()
@@ -491,6 +515,24 @@ private fun BottomConnectPill(
             horizontalArrangement = Arrangement.Center,
             verticalAlignment = Alignment.CenterVertically
         ) {
+            if (status == VpnStatus.CONNECTED) {
+                val disconnectLabel = strings.disconnectAction
+                Canvas(
+                    Modifier.fillMaxWidth().padding(horizontal = 24.dp).height(22.dp)
+                        .semantics { contentDescription = disconnectLabel }
+                ) {
+                    val path = Path()
+                    val strokeWidth = 5.dp.toPx()
+                    for (step in 0..144) {
+                        val fraction = step / 144f
+                        val x = strokeWidth / 2 + (size.width - strokeWidth) * fraction
+                        val y = center.y + 4.dp.toPx() * kotlin.math.sin(fraction * 24f * kotlin.math.PI).toFloat()
+                        if (step == 0) path.moveTo(x, y) else path.lineTo(x, y)
+                    }
+                    drawPath(path, contentColor, style = Stroke(strokeWidth, cap = StrokeCap.Round))
+                }
+                return@Row
+            }
             Box(Modifier.size(22.dp), contentAlignment = Alignment.Center) {
                 if (status == VpnStatus.CONNECTING) {
                     CircularProgressIndicator(Modifier.fillMaxSize(), color = contentColor, strokeWidth = 2.dp)
