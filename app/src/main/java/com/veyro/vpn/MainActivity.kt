@@ -516,7 +516,6 @@ class MainActivity : ComponentActivity() {
                                     serversLabel = strings.navServers,
                                     statsLabel = strings.navStats,
                                     settingsLabel = strings.navSettings,
-                                    tunnelConnected = uiState.vpnStatus == com.veyro.vpn.domain.model.VpnStatus.CONNECTED,
                                     onSelectTab = { selectedTab = it }
                                 )
                             }
@@ -564,7 +563,6 @@ private fun FloatingPillBottomNav(
     serversLabel: String,
     statsLabel: String,
     settingsLabel: String,
-    tunnelConnected: Boolean,
     onSelectTab: (Int) -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -618,7 +616,6 @@ private fun FloatingPillBottomNav(
                 NavPillItem(
                     selected = selectedTab == 3,
                     icon = Icons.Rounded.Settings,
-                    spinning = tunnelConnected,
                     label = settingsLabel,
                     onClick = { onSelectTab(3) }
                 )
@@ -702,18 +699,8 @@ private fun NavPillItem(
     selected: Boolean,
     icon: ImageVector,
     label: String,
-    onClick: () -> Unit,
-    spinning: Boolean = false
+    onClick: () -> Unit
 ) {
-    val rotation = androidx.compose.runtime.remember { androidx.compose.animation.core.Animatable(0f) }
-    androidx.compose.runtime.LaunchedEffect(spinning) {
-        if (spinning) {
-            while (true) {
-                rotation.animateTo(360f, tween(10000, easing = androidx.compose.animation.core.LinearEasing))
-                rotation.snapTo(0f)
-            }
-        } else rotation.snapTo(0f)
-    }
     val pillBg by animateColorAsState(
         targetValue = if (selected) MaterialTheme.colorScheme.primaryContainer else Color.Transparent,
         animationSpec = tween(110),
@@ -745,7 +732,7 @@ private fun NavPillItem(
                 imageVector = icon,
                 contentDescription = label,
                 tint = contentTint,
-                modifier = Modifier.size(21.dp).graphicsLayer { rotationZ = rotation.value }
+                modifier = Modifier.size(21.dp)
             )
             AnimatedVisibility(visible = selected) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
