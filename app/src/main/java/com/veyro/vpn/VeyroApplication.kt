@@ -58,7 +58,6 @@ class VeyroApplication : Application() {
         repository = VeyroRepository(this, database.veyroDao(), preferencesManager)
 
         appScope.launch {
-            copyAssetsIfNeeded()
             if (!protectedStorageReady.await()) return@launch
             repository.observeSubscriptions()
                 .distinctUntilChanged()

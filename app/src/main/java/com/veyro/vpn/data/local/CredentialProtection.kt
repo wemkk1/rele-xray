@@ -1,5 +1,6 @@
 package com.veyro.vpn.data.local
 
+import android.os.Build
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyInfo
 import android.security.keystore.KeyProperties
@@ -66,7 +67,8 @@ internal object CredentialKeys {
         val key = readKey(alias)
         val info = SecretKeyFactory.getInstance(key.algorithm, KEYSTORE)
             .getKeySpec(key, KeyInfo::class.java) as KeyInfo
-        return info.securityLevel
+        return if (Build.VERSION.SDK_INT >= 31) info.securityLevel
+        else if (info.isInsideSecureHardware) 1 else 0
     }
 
     @Synchronized
@@ -78,8 +80,14 @@ internal object CredentialKeys {
                 .setBlockModes(KeyProperties.BLOCK_MODE_GCM)
                 .setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE)
                 .setRandomizedEncryptionRequired(true)
-                .setIsStrongBoxBacked(strongBox)
+                .apply { if (Build.VERSION.SDK_INT >= 28) setIsStrongBoxBacked(strongBox) }
                 .build()
+        if (Build.VERSION.SDK_INT < 28) {
+            KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, KEYSTORE).apply {
+                init(specification(false))
+            }.generateKey()
+            return
+        }
         try {
             KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, KEYSTORE).apply {
                 init(specification(true))

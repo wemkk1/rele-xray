@@ -1,7 +1,11 @@
 package com.veyro.vpn
 
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.height
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.assertHasClickAction
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -9,6 +13,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.unit.dp
 import com.veyro.vpn.domain.model.AppLanguage
 import com.veyro.vpn.domain.model.AppSettings
 import com.veyro.vpn.domain.model.DnsProvider
@@ -67,10 +72,36 @@ class VeyroUiTest {
         }
         composeRule.mainClock.advanceTimeBy(100)
 
-        composeRule.onNodeWithText("Veyro").assertIsDisplayed()
+        composeRule.onNodeWithText("Rele").assertIsDisplayed()
         composeRule.onNodeWithText("203.0.113.42").assertIsDisplayed()
         composeRule.onNodeWithText("Обновить").assertIsDisplayed().performClick()
         assertEquals("https://github.com/wemkk1/rele-xray/releases/tag/v0.11.4", openedUrl)
+    }
+
+    @Test
+    fun homeScreen_connectionButtonCanBeReachedInShortWindow() {
+        var connectionRequested = false
+        val state = MainUiState(
+            selectedServer = ServerConfig(
+                id = "test",
+                name = "Test server",
+                address = "198.51.100.1",
+                port = 443,
+                uuid = "11111111-1111-1111-1111-111111111111"
+            )
+        )
+        composeRule.setContent {
+            VeyroTheme {
+                CompositionLocalProvider(LocalStrings provides stringsFor(AppLanguage.EN)) {
+                    Box(Modifier.height(220.dp)) {
+                        HomeScreen(state, { connectionRequested = true }, {}, {})
+                    }
+                }
+            }
+        }
+
+        composeRule.onNodeWithContentDescription("Connect").performScrollTo().assertIsDisplayed().performClick()
+        composeRule.runOnIdle { assertTrue(connectionRequested) }
     }
 
     @Test

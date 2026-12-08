@@ -3,12 +3,8 @@ package com.veyro.vpn.ui.screens
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandVertically
@@ -17,6 +13,14 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Canvas
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.text.font.Font
+import androidx.compose.ui.text.font.FontFamily
+import com.veyro.vpn.R
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -32,6 +36,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -64,10 +69,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -86,6 +87,9 @@ import com.veyro.vpn.ui.components.decorateServerName
 import com.veyro.vpn.ui.i18n.LocalStrings
 import com.veyro.vpn.util.TrafficFormatter
 import kotlinx.coroutines.delay
+
+private val RoundedLatinHeading = FontFamily(Font(R.font.google_sans_flex, FontWeight.Bold))
+private val RoundedCyrillicHeading = FontFamily(Font(R.font.nunito_variable, FontWeight.Bold))
 
 @Composable
 fun HomeScreen(
@@ -137,93 +141,92 @@ fun HomeScreen(
         }
     }
 
-    Column(
-        modifier = modifier
-            .fillMaxSize()
-            .statusBarsPadding()
-            .navigationBarsPadding()
-            .padding(horizontal = 22.dp)
+    Box(
+        modifier = modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding(),
+        contentAlignment = Alignment.BottomCenter
     ) {
-        Spacer(modifier = Modifier.height(14.dp))
-
-        Spacer(Modifier.weight(1f))
-        Spacer(modifier = Modifier.height(12.dp))
-
-        Text("Rele", style = MaterialTheme.typography.titleLarge,
-            modifier = Modifier.padding(bottom = 6.dp),
-            color = MaterialTheme.colorScheme.primary)
-        val hour = java.time.Instant.ofEpochMilli(nowMs).atZone(java.time.ZoneId.systemDefault()).hour
-        val greeting = when (hour) {
-            in 5..10 -> strings.greetingMorning
-            in 11..16 -> strings.greetingDay
-            in 17..22 -> strings.greetingEvening
-            else -> strings.greetingNight
-        }
-        Text(greeting, style = MaterialTheme.typography.displayMedium,
-            fontWeight = FontWeight.Normal, color = MaterialTheme.colorScheme.onBackground)
-        Spacer(Modifier.height(14.dp))
-
-        AnimatedVisibility(
-            visible = uiState.subscriptions.isEmpty() && uiState.selectedServer == null,
-            enter = expandVertically(spring(stiffness = Spring.StiffnessMediumLow)) + fadeIn(),
-            exit = shrinkVertically(spring(stiffness = Spring.StiffnessMediumLow)) + fadeOut()
+        Column(
+            modifier = Modifier.widthIn(max = 560.dp).fillMaxWidth()
+                .verticalScroll(rememberScrollState())
+                .padding(start = 22.dp, end = 22.dp, top = 16.dp, bottom = 104.dp)
         ) {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                FilledTonalButton(
-                    onClick = onAddLink,
-                    shape = RoundedCornerShape(20.dp),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(50.dp)
-                ) {
-                    Icon(
-                        imageVector = Icons.Rounded.Add,
-                        contentDescription = null,
-                        modifier = Modifier.size(20.dp)
-                    )
-                    Spacer(modifier = Modifier.width(10.dp))
-                    Text(
-                        text = if (uiState.settings.language == com.veyro.vpn.domain.model.AppLanguage.RU) {
-                            "Добавить ссылку / vless://"
-                        } else {
-                            "Add link / vless://"
-                        },
-                        style = MaterialTheme.typography.titleSmall,
-                        fontWeight = FontWeight.SemiBold
-                    )
-                }
-                FilledTonalButton(
-                    onClick = onScanQr,
-                    shape = RoundedCornerShape(20.dp),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(50.dp)
-                ) {
-                    Icon(
-                        imageVector = Icons.Rounded.QrCodeScanner,
-                        contentDescription = null,
-                        modifier = Modifier.size(20.dp)
-                    )
-                    Spacer(modifier = Modifier.width(10.dp))
-                    Text(
-                        text = strings.scanQrSubscription,
-                        style = MaterialTheme.typography.titleSmall,
-                        fontWeight = FontWeight.SemiBold
-                    )
-                }
-                Spacer(modifier = Modifier.height(4.dp))
+            Text("Rele", style = MaterialTheme.typography.titleMedium,
+                modifier = Modifier.padding(bottom = 6.dp),
+                color = MaterialTheme.colorScheme.primary)
+            val hour = java.time.Instant.ofEpochMilli(nowMs).atZone(java.time.ZoneId.systemDefault()).hour
+            val greeting = when (hour) {
+                in 5..10 -> strings.greetingMorning
+                in 11..16 -> strings.greetingDay
+                in 17..22 -> strings.greetingEvening
+                else -> strings.greetingNight
             }
-        }
+            val headingFont = when (uiState.settings.language) {
+                com.veyro.vpn.domain.model.AppLanguage.RU -> RoundedCyrillicHeading
+                com.veyro.vpn.domain.model.AppLanguage.EN -> RoundedLatinHeading
+                else -> MaterialTheme.typography.displayMedium.fontFamily
+            }
+            Text(
+                text = greeting,
+                style = MaterialTheme.typography.displayMedium,
+                fontFamily = headingFont,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.onBackground
+            )
+            Spacer(Modifier.height(14.dp))
 
-        Surface(
-            modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(28.dp),
-            color = MaterialTheme.colorScheme.surfaceContainerLow
-        ) {
-            Column(
-                modifier = Modifier.padding(10.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
+            AnimatedVisibility(
+                visible = uiState.subscriptions.isEmpty() && uiState.selectedServer == null,
+                enter = expandVertically(spring(stiffness = Spring.StiffnessMediumLow)) + fadeIn(),
+                exit = shrinkVertically(spring(stiffness = Spring.StiffnessMediumLow)) + fadeOut()
             ) {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    FilledTonalButton(
+                        onClick = onAddLink,
+                        shape = RoundedCornerShape(20.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(50.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Add,
+                            contentDescription = null,
+                            modifier = Modifier.size(20.dp)
+                        )
+                        Spacer(modifier = Modifier.width(10.dp))
+                        Text(
+                            text = if (uiState.settings.language == com.veyro.vpn.domain.model.AppLanguage.RU) {
+                                "Добавить ссылку / vless://"
+                            } else {
+                                "Add link / vless://"
+                            },
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                    }
+                    FilledTonalButton(
+                        onClick = onScanQr,
+                        shape = RoundedCornerShape(20.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(50.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.QrCodeScanner,
+                            contentDescription = null,
+                            modifier = Modifier.size(20.dp)
+                        )
+                        Spacer(modifier = Modifier.width(10.dp))
+                        Text(
+                            text = strings.scanQrSubscription,
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                    }
+                    Spacer(modifier = Modifier.height(4.dp))
+                }
+            }
+
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 HomeConnectionDetails(
                     status = uiState.vpnStatus,
                     settings = uiState.settings,
@@ -247,8 +250,6 @@ fun HomeScreen(
                 )
             }
         }
-
-        Spacer(modifier = Modifier.height(104.dp))
     }
 }
 
@@ -268,8 +269,6 @@ private fun HomeConnectionDetails(
     onOpenUrl: (String) -> Unit
 ) {
     val connected = status == VpnStatus.CONNECTED
-    if (!connected && availableUpdate == null && updateProgress == null) return
-
     val strings = LocalStrings.current
     Column {
         if (connected) {
@@ -296,6 +295,8 @@ private fun HomeConnectionDetails(
                     MetaBadge(text = pingText, onClick = onPingTunnel)
                 }
             }
+        } else {
+            MetaBadge(text = if (status == VpnStatus.CONNECTING) strings.connecting else strings.disconnected)
         }
         if (availableUpdate != null || updateProgress != null) {
             val progress = updateProgress
@@ -359,7 +360,7 @@ private fun SelectedServerCard(
 
     Surface(
         onClick = onClick,
-        shape = RoundedCornerShape(20.dp),
+        shape = RoundedCornerShape(16.dp),
         color = MaterialTheme.colorScheme.surfaceContainer,
         modifier = Modifier.fillMaxWidth()
     ) {
@@ -469,18 +470,24 @@ private fun BottomConnectPill(
         label = "connectPillScale"
     )
 
+    val waveAmplitude by animateFloatAsState(
+        targetValue = if (status == VpnStatus.CONNECTED) 4f else 0f,
+        animationSpec = spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = Spring.StiffnessMediumLow),
+        label = "vpnWaveAmplitude"
+    )
     val actionLabel = when (status) {
         VpnStatus.DISCONNECTED -> retryLabel ?: strings.connect
         VpnStatus.CONNECTING -> strings.connecting
         VpnStatus.CONNECTED -> strings.disconnectAction
     }
 
+    val stripeColor = if (enabled) contentColor else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.38f)
     Surface(
         onClick = onClick,
         enabled = enabled,
         interactionSource = interaction,
         shape = CircleShape,
-        color = buttonColor,
+        color = if (enabled) buttonColor else MaterialTheme.colorScheme.surfaceContainerHighest,
         modifier = Modifier
             .fillMaxWidth()
             .height(62.dp)
@@ -490,44 +497,21 @@ private fun BottomConnectPill(
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
             if (status == VpnStatus.CONNECTING) {
                 CircularProgressIndicator(Modifier.size(22.dp), color = contentColor, strokeWidth = 2.dp)
+            } else if (status == VpnStatus.DISCONNECTED && retryLabel != null) {
+                Text(retryLabel, color = contentColor, style = MaterialTheme.typography.titleMedium)
             } else {
-                val wavePhase = if (status == VpnStatus.CONNECTED) {
-                    rememberInfiniteTransition(label = "vpnWave").animateFloat(
-                        initialValue = 0f,
-                        targetValue = (2 * kotlin.math.PI).toFloat(),
-                        animationSpec = infiniteRepeatable(
-                            animation = tween(durationMillis = 700, easing = LinearEasing)
-                        ),
-                        label = "vpnWavePhase"
-                    )
-                } else null
-                Canvas(Modifier.fillMaxWidth().padding(horizontal = 24.dp).height(22.dp)) {
+                Canvas(Modifier.fillMaxWidth().padding(horizontal = 22.dp).height(22.dp)) {
                     val strokeWidth = 5.dp.toPx()
-                    val startX = strokeWidth / 2
-                    val endX = size.width - startX
-                    if (endX <= startX) return@Canvas
-
-                    if (wavePhase == null) {
-                        drawLine(
-                            contentColor,
-                            start = Offset(startX, center.y),
-                            end = Offset(endX, center.y),
-                            strokeWidth = strokeWidth,
-                            cap = StrokeCap.Round
-                        )
-                    } else {
-                        val phase = wavePhase.value
-                        val path = Path()
-                        val amplitude = 4.dp.toPx()
-                        for (step in 0..144) {
-                            val fraction = step / 144f
-                            val x = startX + (endX - startX) * fraction
-                            val angle = fraction * 24f * kotlin.math.PI - phase
-                            val y = center.y + amplitude * kotlin.math.sin(angle).toFloat()
-                            if (step == 0) path.moveTo(x, y) else path.lineTo(x, y)
-                        }
-                        drawPath(path, contentColor, style = Stroke(strokeWidth, cap = StrokeCap.Round))
+                    if (size.width <= strokeWidth) return@Canvas
+                    val path = Path()
+                    val amplitudePx = waveAmplitude.dp.toPx()
+                    for (step in 0..120) {
+                        val fraction = step / 120f
+                        val x = strokeWidth / 2 + fraction * (size.width - strokeWidth)
+                        val y = center.y + amplitudePx * kotlin.math.sin(fraction * 20 * kotlin.math.PI).toFloat()
+                        if (step == 0) path.moveTo(x, y) else path.lineTo(x, y)
                     }
+                    drawPath(path, stripeColor, style = Stroke(strokeWidth, cap = StrokeCap.Round))
                 }
             }
         }

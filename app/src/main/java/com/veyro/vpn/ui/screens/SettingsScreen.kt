@@ -404,103 +404,117 @@ private fun SettingsRootPage(
         AppFontStyle.SYSTEM -> strings.fontSystem
     }
 
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .verticalScroll(rememberScrollState())
-            .padding(start = 18.dp, end = 18.dp, top = 16.dp, bottom = 108.dp),
-        verticalArrangement = Arrangement.spacedBy(3.dp)
-    ) {
-        Text(
-            text = strings.settingsTitle,
-            style = MaterialTheme.typography.headlineMedium,
-            fontWeight = FontWeight.Bold,
-            modifier = Modifier.padding(start = 4.dp, bottom = 12.dp)
-        )
-
-        SettingsMenuRow(
-            icon = Icons.Rounded.Palette,
-            title = strings.themeSectionTitle,
-            subtitle = "$themeLabel · $fontLabel",
-            shape = RoundedCornerShape(topStart = 26.dp, topEnd = 26.dp, bottomStart = 6.dp, bottomEnd = 6.dp),
-            onClick = { onNavigate(SettingsPage.THEME) }
-        )
-
-        val russian = settings.language == com.veyro.vpn.domain.model.AppLanguage.RU
-
-
-        SettingsMenuRow(
-            icon = Icons.Rounded.Language,
-            title = strings.languageSectionTitle,
-            subtitle = settings.language.nativeLabel,
-            shape = RoundedCornerShape(6.dp),
-            onClick = { onNavigate(SettingsPage.LANGUAGE) }
-        )
-
-
-        val pingSubSummary = if (settings.pingMethod == PingMethod.GET || settings.pingMethod == PingMethod.HEAD) {
-            val modeTxt = when (settings.httpPingMode) {
-                HttpPingMode.DEFAULT -> strings.httpPingDefault
-                HttpPingMode.DOUBLE -> strings.httpPingDouble
-                HttpPingMode.KEEPALIVE -> strings.httpPingKeepAlive
-            }
-            "${settings.pingMethod.name} ($modeTxt) · ${settings.pingTimeoutMs} ${strings.msUnit}"
-        } else {
-            "${settings.pingMethod.name} · ${settings.pingTimeoutMs} ${strings.msUnit}"
-        }
-
-        SettingsMenuRow(
-            icon = Icons.Rounded.Speed,
-            title = strings.pingSectionTitle,
-            subtitle = pingSubSummary,
-            shape = RoundedCornerShape(6.dp),
-            onClick = { onNavigate(SettingsPage.PING) }
-        )
-
-        SettingsMenuRow(
-            icon = Icons.Rounded.Wifi,
-            title = if (russian) "Проверка белых списков" else "Allowlist check",
-            subtitle = if (russian) "Доступность доменов по TCP и ICMP" else "Domain reachability over TCP and ICMP",
-            shape = RoundedCornerShape(6.dp),
-            onClick = { onNavigate(SettingsPage.NETWORK_RESTRICTIONS) }
-        )
-
-        val stState = uiState.speedTestState
-        val speedTestSub = if (stState.downloadMbps != null && stState.uploadMbps != null) {
-            String.format(
-                Locale.getDefault(),
-                "↓ %.1f · ↑ %.1f %s",
-                stState.downloadMbps,
-                stState.uploadMbps,
-                strings.speedTestMbpsUnit
+    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
+        Column(
+            modifier = Modifier.widthIn(max = 600.dp).fillMaxWidth()
+                .verticalScroll(rememberScrollState())
+                .padding(start = 18.dp, end = 18.dp, top = 16.dp, bottom = 108.dp),
+            verticalArrangement = Arrangement.spacedBy(3.dp)
+        ) {
+            Text(
+                text = strings.settingsTitle,
+                style = MaterialTheme.typography.headlineMedium,
+                fontWeight = FontWeight.Bold,
+                modifier = Modifier.padding(start = 4.dp, bottom = 12.dp)
             )
-        } else {
-            strings.speedTestSubtitle
+
+            val russian = settings.language == AppLanguage.RU
+            SettingsGroupLabel(if (russian) "Интерфейс" else "Appearance")
+
+            SettingsMenuRow(
+                icon = Icons.Rounded.Palette,
+                title = strings.themeSectionTitle,
+                subtitle = "$themeLabel · $fontLabel",
+                shape = RoundedCornerShape(22.dp, 22.dp, 6.dp, 6.dp),
+                onClick = { onNavigate(SettingsPage.THEME) }
+            )
+
+            SettingsMenuRow(
+                icon = Icons.Rounded.Language,
+                title = strings.languageSectionTitle,
+                subtitle = settings.language.nativeLabel,
+                shape = RoundedCornerShape(6.dp, 6.dp, 22.dp, 22.dp),
+                onClick = { onNavigate(SettingsPage.LANGUAGE) }
+            )
+
+
+            SettingsGroupLabel(if (russian) "Подключение и диагностика" else "Connection and diagnostics")
+
+            val pingSubSummary = if (settings.pingMethod == PingMethod.GET || settings.pingMethod == PingMethod.HEAD) {
+                val modeTxt = when (settings.httpPingMode) {
+                    HttpPingMode.DEFAULT -> strings.httpPingDefault
+                    HttpPingMode.DOUBLE -> strings.httpPingDouble
+                    HttpPingMode.KEEPALIVE -> strings.httpPingKeepAlive
+                }
+                "${settings.pingMethod.name} ($modeTxt) · ${settings.pingTimeoutMs} ${strings.msUnit}"
+            } else {
+                "${settings.pingMethod.name} · ${settings.pingTimeoutMs} ${strings.msUnit}"
+            }
+
+            SettingsMenuRow(
+                icon = Icons.Rounded.Tune,
+                title = strings.routingSectionTitle,
+                subtitle = strings.routingSectionSubtitle,
+                shape = RoundedCornerShape(22.dp, 22.dp, 6.dp, 6.dp),
+                onClick = { onNavigate(SettingsPage.XRAY) }
+            )
+
+            SettingsMenuRow(
+                icon = Icons.Rounded.Speed,
+                title = strings.pingSectionTitle,
+                subtitle = pingSubSummary,
+                shape = RoundedCornerShape(6.dp),
+                onClick = { onNavigate(SettingsPage.PING) }
+            )
+
+            SettingsMenuRow(
+                icon = Icons.Rounded.Wifi,
+                title = if (russian) "Проверка белых списков" else "Allowlist check",
+                subtitle = if (russian) "Доступность доменов по TCP и ICMP" else "Domain reachability over TCP and ICMP",
+                shape = RoundedCornerShape(6.dp),
+                onClick = { onNavigate(SettingsPage.NETWORK_RESTRICTIONS) }
+            )
+
+            val stState = uiState.speedTestState
+            val speedTestSub = if (stState.downloadMbps != null && stState.uploadMbps != null) {
+                String.format(
+                    Locale.getDefault(),
+                    "↓ %.1f · ↑ %.1f %s",
+                    stState.downloadMbps,
+                    stState.uploadMbps,
+                    strings.speedTestMbpsUnit
+                )
+            } else {
+                strings.speedTestSubtitle
+            }
+            SettingsMenuRow(
+                icon = Icons.Rounded.NetworkCheck,
+                title = strings.speedTestTitle,
+                subtitle = speedTestSub,
+                shape = RoundedCornerShape(6.dp, 6.dp, 22.dp, 22.dp),
+                onClick = { onNavigate(SettingsPage.SPEEDTEST) }
+            )
+
+            Spacer(Modifier.height(9.dp))
+            SettingsMenuRow(
+                icon = Icons.Rounded.Info,
+                title = strings.aboutSectionTitle,
+                subtitle = "${BuildConfig.VERSION_NAME} · ${uiState.xrayVersion}",
+                shape = RoundedCornerShape(22.dp),
+                onClick = { onNavigate(SettingsPage.ABOUT) }
+            )
         }
-        SettingsMenuRow(
-            icon = Icons.Rounded.NetworkCheck,
-            title = strings.speedTestTitle,
-            subtitle = speedTestSub,
-            shape = RoundedCornerShape(6.dp),
-            onClick = { onNavigate(SettingsPage.SPEEDTEST) }
-        )
-
-        SettingsMenuRow(
-            icon = Icons.Rounded.Tune,
-            title = strings.routingSectionTitle,
-            subtitle = strings.routingSectionSubtitle,
-            shape = RoundedCornerShape(6.dp),
-            onClick = { onNavigate(SettingsPage.XRAY) }
-        )
-
-        SettingsMenuRow(
-            icon = Icons.Rounded.Info,
-            title = strings.aboutSectionTitle,
-            subtitle = "${BuildConfig.VERSION_NAME} · ${uiState.xrayVersion}",
-            shape = RoundedCornerShape(topStart = 6.dp, topEnd = 6.dp, bottomStart = 26.dp, bottomEnd = 26.dp),
-            onClick = { onNavigate(SettingsPage.ABOUT) }
-        )
     }
+}
+
+@Composable
+private fun SettingsGroupLabel(text: String) {
+    Text(
+        text = text,
+        style = MaterialTheme.typography.titleSmall,
+        color = MaterialTheme.colorScheme.primary,
+        modifier = Modifier.padding(start = 12.dp, top = 10.dp, bottom = 5.dp)
+    )
 }
 
 @Composable
@@ -527,13 +541,13 @@ private fun SettingsMenuRow(
                 contentAlignment = Alignment.Center,
                 modifier = Modifier
                     .size(44.dp)
-                    .clip(CircleShape)
-                    .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+                    .clip(RoundedCornerShape(14.dp))
+                    .background(MaterialTheme.colorScheme.primaryContainer)
             ) {
                 Icon(
                     imageVector = icon,
                     contentDescription = null,
-                    tint = MaterialTheme.colorScheme.primary,
+                    tint = MaterialTheme.colorScheme.onPrimaryContainer,
                     modifier = Modifier.size(22.dp)
                 )
             }
@@ -543,7 +557,7 @@ private fun SettingsMenuRow(
                     text = title,
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Medium,
-                    maxLines = 1,
+                    maxLines = 2,
                     overflow = TextOverflow.Ellipsis
                 )
                 Spacer(Modifier.height(2.dp))
@@ -551,7 +565,7 @@ private fun SettingsMenuRow(
                     text = subtitle,
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
+                    maxLines = 2,
                     overflow = TextOverflow.Ellipsis
                 )
             }

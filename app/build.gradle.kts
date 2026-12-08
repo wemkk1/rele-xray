@@ -33,10 +33,10 @@ android {
 
     defaultConfig {
         applicationId = "com.veyro.vpn"
-        minSdk = 31
+        minSdk = 26
         targetSdk = 35
-        versionCode = 37
-        versionName = "0.15.9"
+        versionCode = 39
+        versionName = "0.16.2"
         buildConfigField("String", "BUILD_TIME", "\"$buildTimeFormatted\"")
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
@@ -132,7 +132,7 @@ val buildRustCore by tasks.registering(Exec::class) {
         "ndk",
         "-t", "arm64-v8a",
         "-t", "armeabi-v7a",
-        "-P", "31",
+        "-P", "26",
         "-o", jniLibsOut,
         "build", "--release"
     )

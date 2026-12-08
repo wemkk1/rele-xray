@@ -1,6 +1,8 @@
 package com.veyro.vpn.util
 
 import android.content.Context
+import android.os.Build
+import androidx.core.content.pm.PackageInfoCompat
 import android.content.pm.PackageManager
 import com.veyro.vpn.BuildConfig
 import java.io.File
@@ -92,15 +94,16 @@ internal object AppUpdater {
                 require(expectedDigest == "sha256:$actualDigest") { "APK digest mismatch" }
             }
             val pm = context.packageManager
-            val archive = pm.getPackageArchiveInfo(file.path, PackageManager.GET_SIGNING_CERTIFICATES)
+            val signatureFlags = if (Build.VERSION.SDK_INT >= 28) PackageManager.GET_SIGNING_CERTIFICATES else PackageManager.GET_SIGNATURES
+            val archive = pm.getPackageArchiveInfo(file.path, signatureFlags)
                 ?: error("Invalid APK")
-            val installed = pm.getPackageInfo(context.packageName, PackageManager.GET_SIGNING_CERTIFICATES)
+            val installed = pm.getPackageInfo(context.packageName, signatureFlags)
             require(archive.packageName == BuildConfig.APPLICATION_ID &&
                 archive.versionName == tag.removePrefix("v") &&
-                archive.longVersionCode > installed.longVersionCode) { "Unexpected APK version or package" }
-            val trusted = installed.signingInfo?.apkContentsSigners?.map { it.toCharsString() }?.toSet()
-            val downloaded = archive.signingInfo?.apkContentsSigners?.map { it.toCharsString() }?.toSet()
-            require(!trusted.isNullOrEmpty() && trusted == downloaded) { "APK signature mismatch" }
+                PackageInfoCompat.getLongVersionCode(archive) > PackageInfoCompat.getLongVersionCode(installed)) { "Unexpected APK version or package" }
+            val trusted = if (Build.VERSION.SDK_INT >= 28) installed.signingInfo?.apkContentsSigners else installed.signatures
+            val downloaded = if (Build.VERSION.SDK_INT >= 28) archive.signingInfo?.apkContentsSigners else archive.signatures
+            require(!trusted.isNullOrEmpty() && trusted.toSet() == downloaded?.toSet()) { "APK signature mismatch" }
             return file
         } catch (error: Exception) {
             file.delete()

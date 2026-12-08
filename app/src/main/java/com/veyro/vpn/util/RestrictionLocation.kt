@@ -5,7 +5,9 @@ import android.content.Context
 import android.content.pm.PackageManager
 import android.location.Location
 import android.location.LocationManager
-import android.os.CancellationSignal
+import androidx.core.os.CancellationSignal
+import android.os.Build
+import androidx.core.location.LocationManagerCompat
 import android.telephony.SubscriptionManager
 import android.telephony.TelephonyManager
 import androidx.core.content.ContextCompat
@@ -27,8 +29,9 @@ internal data class RestrictionLocation(
 
 internal fun activeDataCarrier(context: Context): String? = runCatching {
     val manager = context.getSystemService(TelephonyManager::class.java) ?: return null
-    val id = SubscriptionManager.getActiveDataSubscriptionId()
-    if (!SubscriptionManager.isValidSubscriptionId(id)) return null
+    val id = if (Build.VERSION.SDK_INT >= 30) SubscriptionManager.getActiveDataSubscriptionId()
+        else SubscriptionManager.getDefaultDataSubscriptionId()
+    if (id < 0) return null
     val sim = manager.createForSubscriptionId(id)
     sim.simOperatorName.takeIf { it.isNotBlank() } ?: sim.networkOperatorName.takeIf { it.isNotBlank() }
 }.getOrNull()
@@ -46,7 +49,7 @@ internal suspend fun lookupRestrictionLocation(context: Context): RestrictionLoc
             suspendCancellableCoroutine<Location?> { continuation ->
                 val signal = CancellationSignal()
                 continuation.invokeOnCancellation { signal.cancel() }
-                manager.getCurrentLocation(LocationManager.GPS_PROVIDER, signal, context.mainExecutor) {
+                LocationManagerCompat.getCurrentLocation(manager, LocationManager.GPS_PROVIDER, signal, ContextCompat.getMainExecutor(context)) {
                     if (continuation.isActive) continuation.resume(it)
                 }
             }

@@ -16,6 +16,8 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.expandHorizontally
+import androidx.compose.animation.shrinkHorizontally
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.FastOutSlowInEasing
@@ -29,6 +31,13 @@ import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -48,12 +57,8 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.BarChart
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.ErrorOutline
-import androidx.compose.material.icons.rounded.Home
-import androidx.compose.material.icons.rounded.Public
-import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -86,7 +91,7 @@ import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.graphics.layer.GraphicsLayer
 import androidx.compose.ui.graphics.layer.drawLayer
 import androidx.compose.ui.graphics.rememberGraphicsLayer
-import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalLayoutDirection
@@ -186,7 +191,15 @@ class MainActivity : ComponentActivity() {
             val ready by produceState<Boolean?>(null) {
                 value = (application as VeyroApplication).protectedStorageReady.await()
             }
-            if (ready == null) return@setContent
+            if (ready == null) {
+                SideEffect { canDraw = true }
+                VeyroTheme {
+                    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                        Text("Rele", style = MaterialTheme.typography.headlineMedium)
+                    }
+                }
+                return@setContent
+            }
             if (ready == false) {
                 SideEffect { canDraw = true }
                 val russian = java.util.Locale.getDefault().language == "ru"
@@ -393,13 +406,13 @@ class MainActivity : ComponentActivity() {
                                     val forward = targetState > initialState
                                     val isRtl = layoutDirection == LayoutDirection.Rtl
                                     val direction = if (forward != isRtl) 1 else -1
-                                    val enter = fadeIn(tween(220)) +
-                                        slideInHorizontally(tween(280, easing = FastOutSlowInEasing)) {
-                                            direction * (it / 10)
+                                    val enter = fadeIn(tween(155)) +
+                                        slideInHorizontally(tween(210, easing = FastOutSlowInEasing)) {
+                                            direction * (it / 20)
                                         }
-                                    val exit = fadeOut(tween(160)) +
-                                        slideOutHorizontally(tween(220, easing = FastOutSlowInEasing)) {
-                                            -direction * (it / 14)
+                                    val exit = fadeOut(tween(115)) +
+                                        slideOutHorizontally(tween(160, easing = FastOutSlowInEasing)) {
+                                            -direction * (it / 24)
                                         }
                                     enter togetherWith exit
                                 },
@@ -585,19 +598,19 @@ private fun FloatingPillBottomNav(
             ) {
                 NavPillItem(
                     selected = selectedTab == 0,
-                    icon = Icons.Rounded.Home,
+                    icon = if (selectedTab == 0) R.drawable.ic_chumpy_home_fill else R.drawable.ic_chumpy_home,
                     label = homeLabel,
                     onClick = { onSelectTab(0) }
                 )
                 NavPillItem(
                     selected = selectedTab == 1,
-                    icon = Icons.Rounded.Public,
+                    icon = R.drawable.ic_chumpy_language,
                     label = serversLabel,
                     onClick = { onSelectTab(1) }
                 )
                 NavPillItem(
                     selected = selectedTab == 2,
-                    icon = Icons.Rounded.BarChart,
+                    icon = R.drawable.ic_chumpy_stats,
                     label = statsLabel,
                     onClick = { onSelectTab(2) }
                 )
@@ -615,7 +628,7 @@ private fun FloatingPillBottomNav(
             Box(modifier = Modifier.padding(horizontal = 7.dp, vertical = 7.dp)) {
                 NavPillItem(
                     selected = selectedTab == 3,
-                    icon = Icons.Rounded.Settings,
+                    icon = R.drawable.ic_chumpy_settings,
                     label = settingsLabel,
                     onClick = { onSelectTab(3) }
                 )
@@ -638,7 +651,7 @@ private fun FrostedPillSurface(
 ) {
     val offsetHolder = remember { OffsetHolder() }
     val clampedBlur = blurPercent.coerceIn(0, 100)
-    val useBlur = clampedBlur > 0
+    val useBlur = Build.VERSION.SDK_INT >= 31 && clampedBlur > 0
     val radiusDp = clampedBlur * 0.28f
     val surfaceAlpha = 1f - (clampedBlur / 100f) * 0.38f
 
@@ -697,7 +710,7 @@ private fun FrostedPillSurface(
 @Composable
 private fun NavPillItem(
     selected: Boolean,
-    icon: ImageVector,
+    icon: Int,
     label: String,
     onClick: () -> Unit
 ) {
@@ -711,15 +724,21 @@ private fun NavPillItem(
         animationSpec = tween(110),
         label = "navPillFg"
     )
+    val iconScale by androidx.compose.animation.core.animateFloatAsState(
+        targetValue = if (selected) 1.08f else 1f,
+        animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMediumLow),
+        label = "navIconScale"
+    )
     val itemShape = CircleShape
 
     Surface(
-        onClick = onClick,
         shape = itemShape,
         color = pillBg,
         modifier = Modifier
-            .height(44.dp)
+            .heightIn(min = 48.dp)
             .clip(itemShape)
+            .selectable(selected = selected, role = Role.Tab, onClick = onClick)
+            .semantics { contentDescription = label }
     ) {
         Row(
             modifier = Modifier.padding(
@@ -729,12 +748,16 @@ private fun NavPillItem(
             horizontalArrangement = Arrangement.Center
         ) {
             Icon(
-                imageVector = icon,
-                contentDescription = label,
+                painter = painterResource(icon),
+                contentDescription = null,
                 tint = contentTint,
-                modifier = Modifier.size(21.dp)
+                modifier = Modifier.size(21.dp).graphicsLayer { scaleX = iconScale; scaleY = iconScale }
             )
-            AnimatedVisibility(visible = selected) {
+            AnimatedVisibility(
+                visible = selected,
+                enter = expandHorizontally(tween(160), expandFrom = Alignment.Start) + fadeIn(tween(140)),
+                exit = shrinkHorizontally(tween(150), shrinkTowards = Alignment.Start) + fadeOut(tween(100))
+            ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Spacer(modifier = Modifier.width(6.dp))
                     Text(
@@ -742,7 +765,9 @@ private fun NavPillItem(
                         style = MaterialTheme.typography.labelLarge,
                         fontWeight = FontWeight.SemiBold,
                         color = contentTint,
-                        maxLines = 1
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.widthIn(max = 92.dp).clearAndSetSemantics { }
                     )
                 }
             }

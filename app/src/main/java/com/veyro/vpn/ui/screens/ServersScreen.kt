@@ -7,7 +7,6 @@ import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.infiniteRepeatable
@@ -22,11 +21,14 @@ import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -73,6 +75,8 @@ import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.draw.scale
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.HorizontalDivider
@@ -98,6 +102,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.res.painterResource
+import com.veyro.vpn.R
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.SolidColor
@@ -247,14 +253,15 @@ fun ServersScreen(
         modifier = modifier
             .fillMaxSize()
             .statusBarsPadding()
-            .padding(horizontal = 18.dp)
+            .padding(horizontal = 18.dp),
+        horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Spacer(modifier = Modifier.height(12.dp))
 
         LazyColumn(
             contentPadding = PaddingValues(bottom = 112.dp),
             verticalArrangement = Arrangement.spacedBy(3.dp),
-            modifier = Modifier.fillMaxSize()
+            modifier = Modifier.widthIn(max = 640.dp).fillMaxSize()
         ) {
             // Animated Material 3 Expressive Wavy Progress bar at top while updating or pinging
             val isWorking = uiState.isRefreshing ||
@@ -578,94 +585,97 @@ fun ServersScreen(
                         modifier = Modifier.fillMaxWidth().padding(vertical = 5.dp),
                         verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(4.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            SubscriptionLinkAction(
-                                url = activeSub.profileWebPageUrl,
-                                icon = Icons.Rounded.Public,
-                                label = if (russian) "Сайт подписки" else "Subscription website",
-                                onOpenUrl = onOpenUrl
-                            )
-                            SubscriptionLinkAction(
-                                url = activeSub.supportUrl,
-                                icon = Icons.Rounded.PersonOutline,
-                                label = if (russian) "Поддержка" else "Support",
-                                onOpenUrl = onOpenUrl
-                            )
-                            Surface(
-                                onClick = { showAnnounce = !showAnnounce },
-                                enabled = hasAnnounce,
-                                shape = RoundedCornerShape(12.dp),
-                                color = if (showAnnounce && hasAnnounce) {
-                                    MaterialTheme.colorScheme.primaryContainer
-                                } else {
-                                    MaterialTheme.colorScheme.surfaceContainerLow
-                                },
-                                modifier = Modifier.size(width = 36.dp, height = 40.dp)
+                        BoxWithConstraints(Modifier.fillMaxWidth()) {
+                            val scrollActions = maxWidth < 344.dp || LocalDensity.current.fontScale > 1.15f
+                            Row(
+                                modifier = if (scrollActions) Modifier.horizontalScroll(rememberScrollState()) else Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Box(contentAlignment = Alignment.Center) {
-                                    Icon(
-                                        imageVector = Icons.Rounded.Info,
-                                        contentDescription = if (russian) "Информация о подписке" else "Subscription info",
-                                        tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = if (hasAnnounce) 1f else 0.4f),
-                                        modifier = Modifier.size(17.dp)
-                                    )
-                                }
-                            }
-
-                            Surface(
-                                onClick = { onPingSubscription(activeSub.id) },
-                                enabled = !isPingingSub && displayedServers.isNotEmpty(),
-                                shape = RoundedCornerShape(12.dp),
-                                color = MaterialTheme.colorScheme.surfaceContainerLow,
-                                modifier = Modifier.weight(1f).height(40.dp)
-                            ) {
-                                Row(
-                                    modifier = Modifier.padding(horizontal = 5.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterHorizontally)
-                                ) {
-                                    if (isPingingSub) {
-                                        CircularProgressIndicator(Modifier.size(14.dp), strokeWidth = 2.dp)
+                                SubscriptionLinkAction(
+                                    url = activeSub.profileWebPageUrl,
+                                    icon = Icons.Rounded.Public,
+                                    label = if (russian) "Сайт подписки" else "Subscription website",
+                                    onOpenUrl = onOpenUrl
+                                )
+                                SubscriptionLinkAction(
+                                    url = activeSub.supportUrl,
+                                    icon = Icons.Rounded.PersonOutline,
+                                    label = if (russian) "Поддержка" else "Support",
+                                    onOpenUrl = onOpenUrl
+                                )
+                                Surface(
+                                    onClick = { showAnnounce = !showAnnounce },
+                                    enabled = hasAnnounce,
+                                    shape = RoundedCornerShape(12.dp),
+                                    color = if (showAnnounce && hasAnnounce) {
+                                        MaterialTheme.colorScheme.primaryContainer
                                     } else {
-                                        Icon(Icons.Rounded.Public, strings.pingSubBtn, Modifier.size(15.dp))
-                                    }
-                                    Text(
-                                        text = String.format(Locale.getDefault(), strings.serversCountFmt, displayedServers.size),
-                                        style = MaterialTheme.typography.labelMedium,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
-                                }
-                            }
-
-                            Surface(
-                                onClick = {
-                                    sortMode = when (sortMode) {
-                                        ServerSortMode.CONFIG -> ServerSortMode.PING
-                                        ServerSortMode.PING -> ServerSortMode.NAME
-                                        ServerSortMode.NAME -> ServerSortMode.CONFIG
-                                    }
-                                },
-                                shape = RoundedCornerShape(12.dp),
-                                color = MaterialTheme.colorScheme.surfaceContainerLow,
-                                modifier = Modifier.weight(1f).height(40.dp)
-                            ) {
-                                Row(
-                                    modifier = Modifier.padding(horizontal = 5.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterHorizontally)
+                                        MaterialTheme.colorScheme.surfaceContainerLow
+                                    },
+                                    modifier = Modifier.size(width = 40.dp, height = 44.dp)
                                 ) {
-                                    Icon(Icons.AutoMirrored.Rounded.Sort, null, Modifier.size(15.dp))
-                                    Text(
-                                        text = sortLabel,
-                                        style = MaterialTheme.typography.labelMedium,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
+                                    Box(contentAlignment = Alignment.Center) {
+                                        Icon(
+                                            imageVector = Icons.Rounded.Info,
+                                            contentDescription = if (russian) "Информация о подписке" else "Subscription info",
+                                            tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = if (hasAnnounce) 1f else 0.4f),
+                                            modifier = Modifier.size(17.dp)
+                                        )
+                                    }
+                                }
+
+                                Surface(
+                                    onClick = { onPingSubscription(activeSub.id) },
+                                    enabled = !isPingingSub && displayedServers.isNotEmpty(),
+                                    shape = RoundedCornerShape(12.dp),
+                                    color = MaterialTheme.colorScheme.surfaceContainerLow,
+                                    modifier = (if (scrollActions) Modifier else Modifier.weight(1f)).height(44.dp)
+                                ) {
+                                    Row(
+                                        modifier = Modifier.padding(horizontal = 7.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterHorizontally)
+                                    ) {
+                                        if (isPingingSub) {
+                                            CircularProgressIndicator(Modifier.size(14.dp), strokeWidth = 2.dp)
+                                        } else {
+                                            Icon(Icons.Rounded.Public, strings.pingSubBtn, Modifier.size(15.dp))
+                                        }
+                                        Text(
+                                            text = String.format(Locale.getDefault(), strings.serversCountFmt, displayedServers.size),
+                                            style = MaterialTheme.typography.labelMedium,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                    }
+                                }
+
+                                Surface(
+                                    onClick = {
+                                        sortMode = when (sortMode) {
+                                            ServerSortMode.CONFIG -> ServerSortMode.PING
+                                            ServerSortMode.PING -> ServerSortMode.NAME
+                                            ServerSortMode.NAME -> ServerSortMode.CONFIG
+                                        }
+                                    },
+                                    shape = RoundedCornerShape(12.dp),
+                                    color = MaterialTheme.colorScheme.surfaceContainerLow,
+                                    modifier = (if (scrollActions) Modifier else Modifier.weight(1f)).height(44.dp)
+                                ) {
+                                    Row(
+                                        modifier = Modifier.padding(horizontal = 7.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterHorizontally)
+                                    ) {
+                                        Icon(Icons.AutoMirrored.Rounded.Sort, null, Modifier.size(15.dp))
+                                        Text(
+                                            text = sortLabel,
+                                            style = MaterialTheme.typography.labelMedium,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                    }
                                 }
                             }
                         }
@@ -773,7 +783,7 @@ private fun SubscriptionLinkAction(
         enabled = enabled,
         shape = RoundedCornerShape(12.dp),
         color = MaterialTheme.colorScheme.surfaceContainerLow,
-        modifier = Modifier.size(width = 36.dp, height = 40.dp)
+        modifier = Modifier.size(width = 40.dp, height = 44.dp)
     ) {
         Box(contentAlignment = Alignment.Center) {
             if (telegramUrl != null) {
@@ -873,16 +883,16 @@ private fun SubscriptionStackCard(
         Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = if (featured) Alignment.Top else Alignment.CenterVertically
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                Column(
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
                     Box(
                         contentAlignment = Alignment.Center,
                         modifier = Modifier
-                            .size(if (featured) 46.dp else 44.dp)
+                            .size(if (featured) 48.dp else 44.dp)
                             .clip(if (isActive) RoundedCornerShape(14.dp) else CircleShape)
                             .background(
                                 if (featured) MaterialTheme.colorScheme.primaryContainer
@@ -897,7 +907,7 @@ private fun SubscriptionStackCard(
                             )
                         } else {
                             Icon(
-                                imageVector = Icons.Rounded.Storage,
+                                painter = painterResource(R.drawable.ic_servers_database),
                                 contentDescription = null,
                                 tint = when {
                                     featured -> MaterialTheme.colorScheme.onPrimaryContainer
@@ -947,19 +957,6 @@ private fun SubscriptionStackCard(
                                 color = titleColor,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
-                            )
-                        }
-                        if (!subscription.isLocal && subscription.lastUpdated > 0L) {
-                            Spacer(Modifier.width(8.dp))
-                            Text(
-                                text = String.format(
-                                    Locale.getDefault(),
-                                    strings.updatedAtFmt,
-                                    timeFormat.format(Date(subscription.lastUpdated))
-                                ),
-                                style = MaterialTheme.typography.labelMedium,
-                                color = subColor,
-                                maxLines = 1
                             )
                         }
                     }
@@ -1014,15 +1011,23 @@ private fun SubscriptionStackCard(
                             )
                         }
                     }
-                    if (featured) {
-                        Spacer(Modifier.height(8.dp))
-                        Icon(
-                            Icons.Rounded.KeyboardArrowDown,
-                            contentDescription = strings.yourSubscriptionsTitle,
-                            tint = titleColor,
-                            modifier = Modifier.align(Alignment.End).size(22.dp).rotate(chevronRotation)
+                    if (!subscription.isLocal && subscription.lastUpdated > 0L) {
+                        Spacer(Modifier.height(3.dp))
+                        Text(
+                            text = String.format(Locale.getDefault(), strings.updatedAtFmt, timeFormat.format(Date(subscription.lastUpdated))),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = subColor,
+                            maxLines = 1
                         )
                     }
+                }
+                if (featured) {
+                    Icon(
+                        Icons.Rounded.KeyboardArrowDown,
+                        contentDescription = strings.yourSubscriptionsTitle,
+                        tint = subColor,
+                        modifier = Modifier.padding(start = 4.dp).size(22.dp).rotate(chevronRotation)
+                    )
                 }
 
                 ExpressiveActionsMenu(menuExpanded, { menuExpanded = false }) {
@@ -1259,22 +1264,6 @@ internal fun ExpressiveServerItem(
         animationSpec = spring(dampingRatio = 0.6f, stiffness = Spring.StiffnessMediumLow),
         label = "serverBadgeScale"
     )
-    val badgeBorderWidth by animateDpAsState(
-        targetValue = if (isSelected) 1.8.dp else 0.dp,
-        animationSpec = tween(200),
-        label = "serverBadgeBorder"
-    )
-    val badgeContinuousSpin = if (isSelected && isTunnelActive) {
-        rememberInfiniteTransition(label = "serverSpin").animateFloat(
-            initialValue = 0f,
-            targetValue = 360f,
-            animationSpec = infiniteRepeatable(
-                animation = tween(durationMillis = 24000, easing = LinearEasing),
-                repeatMode = RepeatMode.Restart
-            ),
-            label = "serverSpinAngle"
-        ).value
-    } else 0f
     val badgeShape = remember(badgeDepth) {
         if (badgeDepth > 0.002f) ScallopedCookieShape(9, badgeDepth) else CircleShape
     }
@@ -1293,6 +1282,7 @@ internal fun ExpressiveServerItem(
             modifier = Modifier
                 .fillMaxWidth()
                 .clip(shape)
+                .semantics { selected = isSelected }
                 .combinedClickable(
                     onClick = onSelect,
                     onLongClick = if (showActions) ({ serverMenuExpanded = true }) else null
@@ -1306,13 +1296,13 @@ internal fun ExpressiveServerItem(
             ) {
                 Box(
                     contentAlignment = Alignment.Center,
-                    modifier = Modifier.size(42.dp)
+                    modifier = Modifier.size(44.dp)
                 ) {
                     Box(
                         modifier = Modifier
                             .fillMaxSize()
                             .scale(badgeScale)
-                            .graphicsLayer { rotationZ = badgeRotation + badgeContinuousSpin }
+                            .graphicsLayer { rotationZ = badgeRotation }
                             .clip(badgeShape)
                             .background(badgeBg)
                     )
