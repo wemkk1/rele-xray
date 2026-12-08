@@ -71,6 +71,8 @@ import androidx.compose.material3.DropdownMenu
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.draw.scale
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.HorizontalDivider
@@ -274,7 +276,7 @@ fun ServersScreen(
 
             item(key = "subs_header") {
                 if (activeSub != null && !subsSectionExpanded) {
-                    key(activeSub.id) { subscriptionCard(activeSub, true, RoundedCornerShape(22.dp)) }
+                    key(activeSub.id) { subscriptionCard(activeSub, true, RoundedCornerShape(28.dp)) }
                 } else {
                     Surface(
                         onClick = { subsSectionExpanded = !subsSectionExpanded },
@@ -562,162 +564,109 @@ fun ServersScreen(
                 }
             }
 
-            // Middle Centered Action Pill Bar: 🌐 (profile-web-page-url), 👤 (support-url), ⓘ (info), </> (Xray JSON), 🌐 Серверов: N + Sort pill
             if (activeSub != null) {
                 item(key = "middle_pills") {
                     val isPingingSub = activeSub.id in uiState.pingingSubscriptionIds
+                    val hasAnnounce = !activeSub.description.isNullOrBlank()
+                    val russian = uiStateLanguageRu(strings)
+                    val sortLabel = when (sortMode) {
+                        ServerSortMode.CONFIG -> strings.sortByConfig
+                        ServerSortMode.PING -> strings.sortByPing
+                        ServerSortMode.NAME -> strings.sortByName
+                    }
                     Column(
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(8.dp),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(vertical = 12.dp)
+                        modifier = Modifier.fillMaxWidth().padding(vertical = 5.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         Row(
-                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(4.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            val webUrl = activeSub.profileWebPageUrl
+                            SubscriptionLinkAction(
+                                url = activeSub.profileWebPageUrl,
+                                icon = Icons.Rounded.Public,
+                                label = if (russian) "Сайт подписки" else "Subscription website",
+                                onOpenUrl = onOpenUrl
+                            )
+                            SubscriptionLinkAction(
+                                url = activeSub.supportUrl,
+                                icon = Icons.Rounded.PersonOutline,
+                                label = if (russian) "Поддержка" else "Support",
+                                onOpenUrl = onOpenUrl
+                            )
                             Surface(
-                                onClick = { webUrl?.let { onOpenUrl(it) } },
-                                enabled = !webUrl.isNullOrBlank(),
-                                shape = CircleShape,
-                                color = MaterialTheme.colorScheme.surfaceContainerLow,
-                                modifier = Modifier.size(width = 44.dp, height = 38.dp)
-                            ) {
-                                Box(contentAlignment = Alignment.Center) {
-                                    Icon(
-                                        imageVector = Icons.Rounded.Public,
-                                        contentDescription = null,
-                                        tint = if (!webUrl.isNullOrBlank()) {
-                                            MaterialTheme.colorScheme.onSurface
-                                        } else {
-                                            MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f)
-                                        },
-                                        modifier = Modifier.size(19.dp)
-                                    )
-                                }
-                            }
-
-                            val supportUrl = activeSub.supportUrl
-                            Surface(
-                                onClick = { supportUrl?.let { onOpenUrl(it) } },
-                                enabled = !supportUrl.isNullOrBlank(),
-                                shape = CircleShape,
-                                color = MaterialTheme.colorScheme.surfaceContainerLow,
-                                modifier = Modifier.size(width = 44.dp, height = 38.dp)
-                            ) {
-                                Box(contentAlignment = Alignment.Center) {
-                                    Icon(
-                                        imageVector = Icons.Rounded.PersonOutline,
-                                        contentDescription = null,
-                                        tint = if (!supportUrl.isNullOrBlank()) {
-                                            MaterialTheme.colorScheme.onSurface
-                                        } else {
-                                            MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f)
-                                        },
-                                        modifier = Modifier.size(19.dp)
-                                    )
-                                }
-                            }
-
-                            val hasAnnounce = !activeSub.description.isNullOrBlank()
-                            Surface(
-                                onClick = { if (hasAnnounce) showAnnounce = !showAnnounce },
+                                onClick = { showAnnounce = !showAnnounce },
                                 enabled = hasAnnounce,
-                                shape = CircleShape,
+                                shape = RoundedCornerShape(12.dp),
                                 color = if (showAnnounce && hasAnnounce) {
                                     MaterialTheme.colorScheme.primaryContainer
                                 } else {
                                     MaterialTheme.colorScheme.surfaceContainerLow
                                 },
-                                modifier = Modifier.size(width = 44.dp, height = 38.dp)
+                                modifier = Modifier.size(width = 36.dp, height = 40.dp)
                             ) {
                                 Box(contentAlignment = Alignment.Center) {
                                     Icon(
                                         imageVector = Icons.Rounded.Info,
-                                        contentDescription = null,
-                                        tint = if (hasAnnounce) {
-                                            MaterialTheme.colorScheme.onSurface
-                                        } else {
-                                            MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f)
-                                        },
-                                        modifier = Modifier.size(19.dp)
+                                        contentDescription = if (russian) "Информация о подписке" else "Subscription info",
+                                        tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = if (hasAnnounce) 1f else 0.4f),
+                                        modifier = Modifier.size(17.dp)
                                     )
                                 }
                             }
 
-                            // "Серверов: N" pill -> pings servers of active subscription
                             Surface(
-                                onClick = { if (!isPingingSub && displayedServers.isNotEmpty()) onPingSubscription(activeSub.id) },
+                                onClick = { onPingSubscription(activeSub.id) },
                                 enabled = !isPingingSub && displayedServers.isNotEmpty(),
-                                shape = CircleShape,
+                                shape = RoundedCornerShape(12.dp),
                                 color = MaterialTheme.colorScheme.surfaceContainerLow,
-                                modifier = Modifier.height(38.dp)
+                                modifier = Modifier.weight(1f).height(40.dp)
                             ) {
                                 Row(
-                                    modifier = Modifier.padding(horizontal = 13.dp),
+                                    modifier = Modifier.padding(horizontal = 5.dp),
                                     verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(7.dp)
+                                    horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterHorizontally)
                                 ) {
                                     if (isPingingSub) {
-                                        CircularProgressIndicator(
-                                            modifier = Modifier.size(15.dp),
-                                            strokeWidth = 2.dp
-                                        )
+                                        CircularProgressIndicator(Modifier.size(14.dp), strokeWidth = 2.dp)
                                     } else {
-                                        Icon(
-                                            imageVector = Icons.Rounded.Public,
-                                            contentDescription = strings.pingSubBtn,
-                                            modifier = Modifier.size(17.dp)
-                                        )
+                                        Icon(Icons.Rounded.Public, strings.pingSubBtn, Modifier.size(15.dp))
                                     }
                                     Text(
-                                        text = String.format(
-                                            Locale.getDefault(),
-                                            strings.serversCountFmt,
-                                            displayedServers.size
-                                        ),
-                                        style = MaterialTheme.typography.labelLarge,
-                                        fontWeight = FontWeight.Medium
+                                        text = String.format(Locale.getDefault(), strings.serversCountFmt, displayedServers.size),
+                                        style = MaterialTheme.typography.labelMedium,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
                                     )
                                 }
                             }
-                        }
 
-                        // Sort Pill ("по Конфигу" / "по Пингу" / "по Названию")
-                        val sortLabel = when (sortMode) {
-                            ServerSortMode.CONFIG -> strings.sortByConfig
-                            ServerSortMode.PING -> strings.sortByPing
-                            ServerSortMode.NAME -> strings.sortByName
-                        }
-                        Surface(
-                            onClick = {
-                                sortMode = when (sortMode) {
-                                    ServerSortMode.CONFIG -> ServerSortMode.PING
-                                    ServerSortMode.PING -> ServerSortMode.NAME
-                                    ServerSortMode.NAME -> ServerSortMode.CONFIG
-                                }
-                            },
-                            shape = CircleShape,
-                            color = MaterialTheme.colorScheme.surfaceContainerLow,
-                            modifier = Modifier.height(36.dp)
-                        ) {
-                            Row(
-                                modifier = Modifier.padding(horizontal = 14.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(7.dp)
+                            Surface(
+                                onClick = {
+                                    sortMode = when (sortMode) {
+                                        ServerSortMode.CONFIG -> ServerSortMode.PING
+                                        ServerSortMode.PING -> ServerSortMode.NAME
+                                        ServerSortMode.NAME -> ServerSortMode.CONFIG
+                                    }
+                                },
+                                shape = RoundedCornerShape(12.dp),
+                                color = MaterialTheme.colorScheme.surfaceContainerLow,
+                                modifier = Modifier.weight(1f).height(40.dp)
                             ) {
-                                Icon(
-                                    imageVector = Icons.AutoMirrored.Rounded.Sort,
-                                    contentDescription = null,
-                                    modifier = Modifier.size(16.dp)
-                                )
-                                Text(
-                                    text = sortLabel,
-                                    style = MaterialTheme.typography.labelLarge,
-                                    fontWeight = FontWeight.Medium
-                                )
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 5.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterHorizontally)
+                                ) {
+                                    Icon(Icons.AutoMirrored.Rounded.Sort, null, Modifier.size(15.dp))
+                                    Text(
+                                        text = sortLabel,
+                                        style = MaterialTheme.typography.labelMedium,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
                             }
                         }
 
@@ -793,6 +742,44 @@ fun ServersScreen(
                         )
                     }
                 }
+            }
+        }
+    }
+}
+
+@Composable
+private fun SubscriptionLinkAction(
+    url: String?,
+    icon: ImageVector,
+    label: String,
+    onOpenUrl: (String) -> Unit
+) {
+    val rawUrl = url?.trim().orEmpty()
+    val telegramUrl = remember(rawUrl) {
+        val candidate = if (rawUrl.contains("://")) rawUrl else "https://$rawUrl"
+        runCatching { android.net.Uri.parse(candidate) }.getOrNull()
+            ?.takeIf { uri ->
+                val host = uri.host?.lowercase(Locale.ROOT)
+                (host == "t.me" || host == "telegram.me") &&
+                    uri.userInfo.isNullOrEmpty() &&
+                    (uri.scheme.equals("https", ignoreCase = true) || uri.scheme.equals("http", ignoreCase = true))
+            }
+            ?.buildUpon()?.scheme("https")?.build()?.toString()
+    }
+    val enabled = rawUrl.isNotEmpty()
+    val tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = if (enabled) 1f else 0.4f)
+    Surface(
+        onClick = { onOpenUrl(telegramUrl ?: rawUrl) },
+        enabled = enabled,
+        shape = RoundedCornerShape(12.dp),
+        color = MaterialTheme.colorScheme.surfaceContainerLow,
+        modifier = Modifier.size(width = 36.dp, height = 40.dp)
+    ) {
+        Box(contentAlignment = Alignment.Center) {
+            if (telegramUrl != null) {
+                TelegramLogo(tint, Modifier.size(17.dp).semantics { contentDescription = "$label · Telegram" })
+            } else {
+                Icon(icon, label, Modifier.size(17.dp), tint = tint)
             }
         }
     }
@@ -886,7 +873,7 @@ private fun SubscriptionStackCard(
         Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically
+                verticalAlignment = if (featured) Alignment.Top else Alignment.CenterVertically
             ) {
                 Column(
                     horizontalAlignment = Alignment.CenterHorizontally,
@@ -895,10 +882,11 @@ private fun SubscriptionStackCard(
                     Box(
                         contentAlignment = Alignment.Center,
                         modifier = Modifier
-                            .size(44.dp)
+                            .size(if (featured) 46.dp else 44.dp)
                             .clip(if (isActive) RoundedCornerShape(14.dp) else CircleShape)
                             .background(
-                                if (isActive && !featured) MaterialTheme.colorScheme.primary
+                                if (featured) MaterialTheme.colorScheme.primaryContainer
+                                else if (isActive) MaterialTheme.colorScheme.primary
                                 else MaterialTheme.colorScheme.surfaceContainerHigh
                             )
                     ) {
@@ -911,7 +899,11 @@ private fun SubscriptionStackCard(
                             Icon(
                                 imageVector = Icons.Rounded.Storage,
                                 contentDescription = null,
-                                tint = if (isActive && !featured) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.primary,
+                                tint = when {
+                                    featured -> MaterialTheme.colorScheme.onPrimaryContainer
+                                    isActive -> MaterialTheme.colorScheme.onPrimary
+                                    else -> MaterialTheme.colorScheme.primary
+                                },
                                 modifier = Modifier.size(22.dp)
                             )
                         }
@@ -920,8 +912,8 @@ private fun SubscriptionStackCard(
                         AnimatedRefreshIconButton(
                             isRefreshing = isRefreshing,
                             onClick = onRefresh,
-                            containerColor = titleColor.copy(alpha = 0.12f),
-                            contentColor = titleColor,
+                            containerColor = MaterialTheme.colorScheme.primaryContainer,
+                            contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
                             size = 44.dp
                         )
                     }
@@ -951,7 +943,7 @@ private fun SubscriptionStackCard(
                             TwemojiText(
                                 text = subscription.name,
                                 style = MaterialTheme.typography.titleMedium,
-                                fontWeight = FontWeight.SemiBold,
+                                fontWeight = if (featured) FontWeight.Medium else FontWeight.SemiBold,
                                 color = titleColor,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
@@ -1007,20 +999,13 @@ private fun SubscriptionStackCard(
                     ) {
                         Text(
                             text = trafficDetails,
-                            style = MaterialTheme.typography.bodySmall,
+                            style = if (featured) MaterialTheme.typography.bodyMedium else MaterialTheme.typography.bodySmall,
                             color = subColor,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                             modifier = Modifier.weight(1f)
                         )
-                        if (featured) {
-                            Icon(
-                                Icons.Rounded.KeyboardArrowDown,
-                                contentDescription = strings.yourSubscriptionsTitle,
-                                tint = titleColor,
-                                modifier = Modifier.size(22.dp).rotate(chevronRotation)
-                            )
-                        } else if (!subscription.isLocal && daysRemainingLabel != null) {
+                        if (!featured && !subscription.isLocal && daysRemainingLabel != null) {
                             Text(
                                 text = daysRemainingLabel,
                                 style = MaterialTheme.typography.labelMedium,
@@ -1028,6 +1013,15 @@ private fun SubscriptionStackCard(
                                 maxLines = 1
                             )
                         }
+                    }
+                    if (featured) {
+                        Spacer(Modifier.height(8.dp))
+                        Icon(
+                            Icons.Rounded.KeyboardArrowDown,
+                            contentDescription = strings.yourSubscriptionsTitle,
+                            tint = titleColor,
+                            modifier = Modifier.align(Alignment.End).size(22.dp).rotate(chevronRotation)
+                        )
                     }
                 }
 

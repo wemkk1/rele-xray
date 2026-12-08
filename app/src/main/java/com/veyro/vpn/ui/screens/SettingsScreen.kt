@@ -2655,7 +2655,7 @@ private fun YandexLogo(tint: Color, modifier: Modifier = Modifier) {
 }
 
 @Composable
-private fun TelegramLogo(tint: Color, modifier: Modifier = Modifier) {
+internal fun TelegramLogo(tint: Color, modifier: Modifier = Modifier) {
     Canvas(modifier = modifier) {
         val w = size.width
         val h = size.height

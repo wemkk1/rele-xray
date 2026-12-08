@@ -224,14 +224,6 @@ fun HomeScreen(
                 modifier = Modifier.padding(10.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                serverCard()
-
-                BottomConnectPill(
-                    status = uiState.vpnStatus,
-                    enabled = hasServer,
-                    retryLabel = if (retry) (if (russian) "Повторить" else "Retry") else null,
-                    onClick = onToggleVpn
-                )
                 HomeConnectionDetails(
                     status = uiState.vpnStatus,
                     settings = uiState.settings,
@@ -244,6 +236,14 @@ fun HomeScreen(
                     onOpenUrl = onOpenUrl,
                     updateProgress = updateProgress,
                     russian = russian
+                )
+                serverCard()
+
+                BottomConnectPill(
+                    status = uiState.vpnStatus,
+                    enabled = hasServer,
+                    retryLabel = if (retry) (if (russian) "Повторить" else "Retry") else null,
+                    onClick = onToggleVpn
                 )
             }
         }
@@ -287,11 +287,11 @@ private fun HomeConnectionDetails(
                 }
                 if (settings.homeShowPing) {
                     val pingText = when {
-                        tunnelPingMs == null -> if (russian) "Пинг" else "Ping"
-                        tunnelPingMs == 0L -> "…"
+                        tunnelPingMs == null -> "GET"
+                        tunnelPingMs == 0L -> "GET …"
                         tunnelPingMs < 0L -> if (russian) "нет пинга" else "no ping"
-                        russian -> "$tunnelPingMs мс"
-                        else -> "$tunnelPingMs ms"
+                        russian -> "GET $tunnelPingMs мс"
+                        else -> "GET $tunnelPingMs ms"
                     }
                     MetaBadge(text = pingText, onClick = onPingTunnel)
                 }
@@ -496,7 +496,7 @@ private fun BottomConnectPill(
                         initialValue = 0f,
                         targetValue = (2 * kotlin.math.PI).toFloat(),
                         animationSpec = infiniteRepeatable(
-                            animation = tween(durationMillis = 250, easing = LinearEasing)
+                            animation = tween(durationMillis = 700, easing = LinearEasing)
                         ),
                         label = "vpnWavePhase"
                     )
