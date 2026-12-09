@@ -591,6 +591,8 @@ class VeyroRepository(
     suspend fun setPerAppMode(mode: PerAppMode) = prefs.setPerAppMode(mode)
     suspend fun setSelectedAppPackages(packages: Set<String>) = prefs.setSelectedAppPackages(packages)
     suspend fun setLanguage(language: AppLanguage) = prefs.setLanguage(language)
+    suspend fun setDarkOled(enabled: Boolean) = prefs.setDarkOled(enabled)
+
     suspend fun setThemeMode(mode: AppThemeMode) = prefs.setThemeMode(mode)
     suspend fun setAccentColor(accent: AppAccentColor) = prefs.setAccentColor(accent)
     suspend fun setFontStyle(font: AppFontStyle) = prefs.setFontStyle(font)

@@ -230,6 +230,7 @@ class MainActivity : ComponentActivity() {
 
             VeyroTheme(
                 themeMode = uiState.settings.themeMode,
+                darkOled = uiState.settings.darkOled,
                 accentColor = uiState.settings.accentColor,
                 fontStyle = uiState.settings.fontStyle
             ) {
@@ -513,6 +514,7 @@ class MainActivity : ComponentActivity() {
                                         onOpenAppsPicker = viewModel::loadInstalledAppsIfNeeded,
                                         onToggleAppPackage = viewModel::toggleAppPackage,
                                         onSetLanguage = viewModel::setLanguage,
+                                        onSetDarkOled = viewModel::setDarkOled,
                                         onSetThemeMode = viewModel::setThemeMode,
                                         onSetAccentColor = viewModel::setAccentColor,
                                         onSetFontStyle = viewModel::setFontStyle,

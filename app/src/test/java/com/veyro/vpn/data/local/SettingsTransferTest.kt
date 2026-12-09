@@ -36,6 +36,24 @@ class SettingsTransferTest {
         assertEquals(false, target[key])
     }
 
+    @Test fun importsLegacyThemesIntoCurrentAppearanceSettings() {
+        val target = mutablePreferencesOf()
+        val mode = stringPreferencesKey("theme_mode")
+        val oled = booleanPreferencesKey("dark_oled")
+        SettingsTransfer.apply(target, SettingsTransfer.validate(
+            """{"format":"veyro-settings","version":1,"settings":{"theme_mode":"AMOLED"}}"""
+        ))
+        assertEquals("DARK", target[mode])
+        assertEquals(true, target[oled])
+
+        val terminal = SettingsTransfer.validate(
+            """{"format":"veyro-settings","version":1,"settings":{"theme_mode":"TERMINAL_OLED"}}"""
+        )
+        SettingsTransfer.apply(target, terminal)
+        assertEquals("TERMINAL", target[mode])
+        assertEquals(true, target[oled])
+    }
+
     @Test fun exportOmitsDeviceIdentityAndSubscriptionData() {
         val prefs = mutablePreferencesOf(
             stringPreferencesKey("hwid") to "secret",

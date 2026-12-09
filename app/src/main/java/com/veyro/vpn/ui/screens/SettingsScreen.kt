@@ -94,7 +94,6 @@ import androidx.compose.material.icons.rounded.BlurOff
 import androidx.compose.material.icons.rounded.BlurOn
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material.icons.rounded.Contrast
 import androidx.compose.material.icons.rounded.DarkMode
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.Info
@@ -231,6 +230,7 @@ fun SettingsScreen(
     onOpenAppsPicker: () -> Unit,
     onToggleAppPackage: (String) -> Unit,
     onSetLanguage: (AppLanguage) -> Unit,
+    onSetDarkOled: (Boolean) -> Unit = {},
     onSetThemeMode: (AppThemeMode) -> Unit,
     onSetAccentColor: (AppAccentColor) -> Unit,
     onSetFontStyle: (AppFontStyle) -> Unit,
@@ -308,6 +308,7 @@ fun SettingsScreen(
                 fontStyle = uiState.settings.fontStyle,
                 blurMode = uiState.settings.blurMode,
                 blurPercent = uiState.settings.blurPercent,
+                onSetDarkOled = onSetDarkOled,
                 onSetThemeMode = onSetThemeMode,
                 onSetAccentColor = onSetAccentColor,
                 onSetFontStyle = onSetFontStyle,
@@ -409,7 +410,7 @@ private fun SettingsRootPage(
         AppThemeMode.SYSTEM -> strings.themeSystem
         AppThemeMode.LIGHT -> strings.themeLight
         AppThemeMode.DARK -> strings.themeDark
-        AppThemeMode.AMOLED -> strings.themeAmoled
+        AppThemeMode.TERMINAL -> strings.themeTerminal
     }
 
     val fontLabel = when (settings.fontStyle) {
@@ -438,7 +439,7 @@ private fun SettingsRootPage(
             SettingsMenuRow(
                 icon = Icons.Rounded.Palette,
                 title = strings.themeSectionTitle,
-                subtitle = "$themeLabel · $fontLabel",
+                subtitle = if (settings.themeMode == AppThemeMode.TERMINAL) themeLabel else "$themeLabel · $fontLabel",
                 shape = RoundedCornerShape(22.dp),
                 onClick = { onNavigate(SettingsPage.THEME) }
             )
@@ -611,6 +612,7 @@ private fun SubpageScaffold(
 
 @Composable
 private fun ThemeSettingsPage(
+    onSetDarkOled: (Boolean) -> Unit,
     settings: com.veyro.vpn.domain.model.AppSettings,
     themeMode: AppThemeMode,
     accentColor: AppAccentColor,
@@ -630,7 +632,7 @@ private fun ThemeSettingsPage(
         Triple(AppThemeMode.SYSTEM, strings.themeSystem, Icons.Rounded.AutoAwesome),
         Triple(AppThemeMode.LIGHT, strings.themeLight, Icons.Rounded.WbSunny),
         Triple(AppThemeMode.DARK, strings.themeDark, Icons.Rounded.DarkMode),
-        Triple(AppThemeMode.AMOLED, strings.themeAmoled, Icons.Rounded.Contrast)
+        Triple(AppThemeMode.TERMINAL, strings.themeTerminal, Icons.Rounded.Terminal)
     )
     val blurTiles = listOf(
         Triple(AppBlurMode.OFF, strings.blurOff, Icons.Rounded.BlurOff),
@@ -672,7 +674,7 @@ private fun ThemeSettingsPage(
                         }
                         Spacer(Modifier.width(12.dp))
                         Row(modifier = Modifier.fillMaxWidth().padding(top = 12.dp).horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                            modeTiles.forEach { (mode, _, icon) ->
+                            modeTiles.forEach { (mode, label, icon) ->
                                 val selected = themeMode == mode
                                 val shape = remember(selected, mode) {
                                     when {
@@ -694,7 +696,7 @@ private fun ThemeSettingsPage(
                                     Box(contentAlignment = Alignment.Center) {
                                         Icon(
                                             imageVector = icon,
-                                            contentDescription = null,
+                                            contentDescription = label,
                                             tint = if (selected) {
                                                 MaterialTheme.colorScheme.onPrimary
                                             } else {
@@ -710,6 +712,26 @@ private fun ThemeSettingsPage(
                 }
             }
 
+
+            if (themeMode == AppThemeMode.DARK) {
+                Surface(
+                    shape = RoundedCornerShape(6.dp),
+                    color = MaterialTheme.colorScheme.surfaceContainerLow,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Row(
+                        Modifier.padding(horizontal = 16.dp, vertical = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(strings.themeOled, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
+                        Switch(
+                            checked = settings.darkOled,
+                            onCheckedChange = onSetDarkOled,
+                            modifier = Modifier.semantics { contentDescription = strings.themeOled }
+                        )
+                    }
+                }
+            }
 
             // Accent Color Swatches Row
             Surface(
@@ -777,67 +799,69 @@ private fun ThemeSettingsPage(
             Spacer(Modifier.height(10.dp))
 
 
-            // Font Picker Card (Google Sans / San Francisco / System)
-            Surface(
-                shape = RoundedCornerShape(22.dp),
-                color = MaterialTheme.colorScheme.surfaceContainerLow,
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(16.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
+            if (themeMode != AppThemeMode.TERMINAL) {
+                // Font Picker Card (Google Sans / San Francisco / System)
+                Surface(
+                    shape = RoundedCornerShape(22.dp),
+                    color = MaterialTheme.colorScheme.surfaceContainerLow,
+                    modifier = Modifier.fillMaxWidth()
                 ) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = strings.fontsLabel,
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.Medium
-                        )
-                        Text(
-                            text = fontLabel,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        listOf(
-                            AppFontStyle.GOOGLE to "Aa",
-                            AppFontStyle.SAN_FRANCISCO to "SF",
-                            AppFontStyle.SYSTEM to "Sys"
-                        ).forEach { (styleOpt, badge) ->
-                            val selected = fontStyle == styleOpt
-                            Surface(
-                                onClick = { onSetFontStyle(styleOpt) },
-                                shape = if (selected) CircleShape else RoundedCornerShape(14.dp),
-                                color = if (selected) {
-                                    MaterialTheme.colorScheme.primary
-                                } else {
-                                    MaterialTheme.colorScheme.surfaceContainerHigh
-                                },
-                                modifier = Modifier.size(46.dp)
-                            ) {
-                                Box(contentAlignment = Alignment.Center) {
-                                    Text(
-                                        text = badge,
-                                        fontSize = 14.sp,
-                                        fontWeight = FontWeight.SemiBold,
-                                        color = if (selected) {
-                                            MaterialTheme.colorScheme.onPrimary
-                                        } else {
-                                            MaterialTheme.colorScheme.onSurfaceVariant
-                                        }
-                                    )
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(16.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = strings.fontsLabel,
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.Medium
+                            )
+                            Text(
+                                text = fontLabel,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            listOf(
+                                AppFontStyle.GOOGLE to "Aa",
+                                AppFontStyle.SAN_FRANCISCO to "SF",
+                                AppFontStyle.SYSTEM to "Sys"
+                            ).forEach { (styleOpt, badge) ->
+                                val selected = fontStyle == styleOpt
+                                Surface(
+                                    onClick = { onSetFontStyle(styleOpt) },
+                                    shape = if (selected) CircleShape else RoundedCornerShape(14.dp),
+                                    color = if (selected) {
+                                        MaterialTheme.colorScheme.primary
+                                    } else {
+                                        MaterialTheme.colorScheme.surfaceContainerHigh
+                                    },
+                                    modifier = Modifier.size(46.dp)
+                                ) {
+                                    Box(contentAlignment = Alignment.Center) {
+                                        Text(
+                                            text = badge,
+                                            fontSize = 14.sp,
+                                            fontWeight = FontWeight.SemiBold,
+                                            color = if (selected) {
+                                                MaterialTheme.colorScheme.onPrimary
+                                            } else {
+                                                MaterialTheme.colorScheme.onSurfaceVariant
+                                            }
+                                        )
+                                    }
                                 }
                             }
                         }
                     }
                 }
-            }
 
-            Spacer(Modifier.height(10.dp))
+                Spacer(Modifier.height(10.dp))
+            }
 
             val russian = settings.language == AppLanguage.RU
             Surface(

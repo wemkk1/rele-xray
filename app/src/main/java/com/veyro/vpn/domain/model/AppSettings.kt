@@ -24,12 +24,12 @@ enum class AppThemeMode {
     SYSTEM,
     LIGHT,
     DARK,
-    AMOLED;
+    TERMINAL;
 
     companion object {
         fun fromStored(value: String?): AppThemeMode = when (value) {
-            "TERMINAL" -> DARK
-            "TERMINAL_OLED" -> AMOLED
+            "AMOLED" -> DARK
+            "TERMINAL_OLED" -> TERMINAL
             else -> entries.firstOrNull { it.name == value } ?: SYSTEM
         }
     }
@@ -127,6 +127,7 @@ data class AppSettings(
     val selectedAppPackages: Set<String> = emptySet(),
     val pinnedServerIds: Set<String> = emptySet(),
     val language: AppLanguage = AppLanguage.RU,
+    val darkOled: Boolean = false,
     val themeMode: AppThemeMode = AppThemeMode.SYSTEM,
     val homeShowIp: Boolean = true,
     val homeShowTime: Boolean = true,

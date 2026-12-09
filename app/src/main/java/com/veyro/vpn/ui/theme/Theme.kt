@@ -263,9 +263,40 @@ private fun typographyFor(family: FontFamily): Typography {
     )
 }
 
+private val TerminalColorScheme = darkColorScheme(
+    primary = Color(0xFF75F9A2),
+    onPrimary = Color(0xFF082616),
+    primaryContainer = Color(0xFF193D28),
+    onPrimaryContainer = Color(0xFFBCF9CE),
+    secondary = Color(0xFF9CDDB0),
+    onSecondary = Color(0xFF102D1A),
+    secondaryContainer = Color(0xFF1E3827),
+    onSecondaryContainer = Color(0xFFB4EBC4),
+    tertiary = Color(0xFFB7DD8D),
+    onTertiary = Color(0xFF203111),
+    tertiaryContainer = Color(0xFF283A1B),
+    onTertiaryContainer = Color(0xFFD4F5B1),
+    background = Color(0xFF070C09),
+    onBackground = Color(0xFFB6F4C9),
+    surface = Color(0xFF0C140F),
+    onSurface = Color(0xFFB6F4C9),
+    surfaceVariant = Color(0xFF1C2A21),
+    onSurfaceVariant = Color(0xFF9FC6A9),
+    outline = Color(0xFF6D9378),
+    outlineVariant = Color(0xFF344C3B),
+    surfaceDim = Color(0xFF070C09),
+    surfaceBright = Color(0xFF23362A),
+    surfaceContainerLowest = Color(0xFF070C09),
+    surfaceContainerLow = Color(0xFF101A14),
+    surfaceContainer = Color(0xFF15221A),
+    surfaceContainerHigh = Color(0xFF1A2A20),
+    surfaceContainerHighest = Color(0xFF22352A)
+)
+
 @Composable
 fun VeyroTheme(
     themeMode: AppThemeMode = AppThemeMode.SYSTEM,
+    darkOled: Boolean = false,
     accentColor: AppAccentColor = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
         AppAccentColor.DYNAMIC
     } else {
@@ -278,19 +309,41 @@ fun VeyroTheme(
     val useDark = when (themeMode) {
         AppThemeMode.SYSTEM -> systemDark
         AppThemeMode.LIGHT -> false
-        AppThemeMode.DARK, AppThemeMode.AMOLED -> true
+        AppThemeMode.DARK, AppThemeMode.TERMINAL -> true
     }
 
     val context = LocalContext.current
     val baseScheme = when {
+        themeMode == AppThemeMode.TERMINAL -> {
+            val ink = if (accentColor == AppAccentColor.DYNAMIC) Color(0xFF75F9A2) else Color(accentColor.swatchHex)
+            val base = Color(0xFF17191D)
+            fun shade(amount: Float) = androidx.compose.ui.graphics.lerp(base, ink, amount)
+            TerminalColorScheme.copy(
+                primary = ink, onPrimary = shade(0.10f),
+                primaryContainer = shade(0.24f), onPrimaryContainer = androidx.compose.ui.graphics.lerp(ink, Color.White, 0.65f),
+                secondary = androidx.compose.ui.graphics.lerp(ink, Color.White, 0.35f),
+                onSecondary = shade(0.10f), secondaryContainer = shade(0.20f),
+                onSecondaryContainer = androidx.compose.ui.graphics.lerp(ink, Color.White, 0.65f),
+                tertiary = ink, onTertiary = shade(0.10f), tertiaryContainer = shade(0.24f),
+                onTertiaryContainer = androidx.compose.ui.graphics.lerp(ink, Color.White, 0.65f),
+                background = base, surface = base,
+                onBackground = androidx.compose.ui.graphics.lerp(ink, Color.White, 0.65f),
+                onSurface = androidx.compose.ui.graphics.lerp(ink, Color.White, 0.65f),
+                onSurfaceVariant = androidx.compose.ui.graphics.lerp(ink, Color.White, 0.45f),
+                surfaceVariant = shade(0.16f), outline = shade(0.65f), outlineVariant = shade(0.27f),
+                surfaceDim = base, surfaceBright = shade(0.22f),
+                surfaceContainerLowest = base, surfaceContainerLow = shade(0.09f),
+                surfaceContainer = shade(0.12f), surfaceContainerHigh = shade(0.16f), surfaceContainerHighest = shade(0.21f)
+            )
+        }
         accentColor == AppAccentColor.DYNAMIC && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S -> {
             if (useDark) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
         }
         else -> buildPresetScheme(accentColor, useDark)
     }
 
-    val colorScheme = when (themeMode) {
-        AppThemeMode.AMOLED -> baseScheme.copy(
+    val colorScheme = when {
+        themeMode == AppThemeMode.DARK && darkOled -> baseScheme.copy(
             background = Color.Black,
             surface = Color.Black,
             surfaceDim = Color.Black,
@@ -301,14 +354,14 @@ fun VeyroTheme(
             surfaceContainerHigh = Color(0xFF1B1717),
             surfaceContainerHighest = Color(0xFF241E1E)
         )
-        AppThemeMode.LIGHT -> baseScheme.copy(
+        themeMode == AppThemeMode.LIGHT -> baseScheme.copy(
             background = Color.White,
             surface = Color.White
         )
         else -> baseScheme
     }
 
-    val fontFamily = when (fontStyle) {
+    val fontFamily = if (themeMode == AppThemeMode.TERMINAL) FontFamily.Monospace else when (fontStyle) {
         AppFontStyle.GOOGLE -> GooglePlusJakartaFamily
         AppFontStyle.SAN_FRANCISCO -> SanFranciscoInterFamily
         AppFontStyle.SYSTEM -> FontFamily.Default

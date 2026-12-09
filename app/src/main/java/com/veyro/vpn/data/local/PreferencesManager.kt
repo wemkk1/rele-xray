@@ -115,6 +115,7 @@ class PreferencesManager(private val context: Context) {
         val SELECTED_APP_PACKAGES = stringSetPreferencesKey("selected_app_packages")
         val PINNED_SERVER_IDS = stringSetPreferencesKey("pinned_server_ids")
         val APP_LANGUAGE = stringPreferencesKey("app_language")
+        val DARK_OLED = booleanPreferencesKey("dark_oled")
         val THEME_MODE = stringPreferencesKey("theme_mode")
         val ACCENT_COLOR = stringPreferencesKey("accent_color")
         val FONT_STYLE = stringPreferencesKey("font_style")
@@ -221,6 +222,7 @@ class PreferencesManager(private val context: Context) {
             pinnedServerIds = prefs[Keys.PINNED_SERVER_IDS] ?: emptySet(),
             language = AppLanguage.fromCode(prefs[Keys.APP_LANGUAGE]),
             themeMode = themeMode,
+            darkOled = prefs[Keys.DARK_OLED] ?: (prefs[Keys.THEME_MODE] == "AMOLED"),
             homeShowIp = prefs[booleanPreferencesKey("home_show_ip")] ?: true,
             homeShowTime = prefs[booleanPreferencesKey("home_show_time")] ?: true,
             showServerAddresses = prefs[booleanPreferencesKey("show_server_addresses")] ?: true,
@@ -519,7 +521,16 @@ class PreferencesManager(private val context: Context) {
     }
 
     suspend fun setThemeMode(mode: AppThemeMode) {
-        context.dataStore.edit { it[Keys.THEME_MODE] = mode.name }
+        context.dataStore.edit {
+            if (it[Keys.THEME_MODE] == "AMOLED" && it[Keys.DARK_OLED] == null) {
+                it[Keys.DARK_OLED] = true
+            }
+            it[Keys.THEME_MODE] = mode.name
+        }
+    }
+
+    suspend fun setDarkOled(enabled: Boolean) {
+        context.dataStore.edit { it[Keys.DARK_OLED] = enabled }
     }
 
     suspend fun setAccentColor(accent: AppAccentColor) {

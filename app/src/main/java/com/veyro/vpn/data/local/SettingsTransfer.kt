@@ -17,7 +17,7 @@ object SettingsTransfer {
         "blur_mode" to AppBlurMode.entries.map { it.name },
         "app_language" to AppLanguage.entries.map { it.code }
     )
-    private val booleans = setOf("tun_enabled", "bypass_ru_traffic", "bypass_cn_traffic", "block_ads", "home_show_ip", "home_show_time", "home_show_ping", "show_server_addresses", "classic_navigation_bar")
+    private val booleans = setOf("tun_enabled", "bypass_ru_traffic", "bypass_cn_traffic", "block_ads", "home_show_ip", "home_show_time", "home_show_ping", "show_server_addresses", "classic_navigation_bar", "dark_oled")
     private val numbers = mapOf("ping_timeout_ms" to 500..15000, "blur_percent" to 0..100)
 
     fun export(prefs: Preferences): String {
@@ -37,6 +37,7 @@ object SettingsTransfer {
             "home_show_ping" to JsonPrimitive(true),
             "show_server_addresses" to JsonPrimitive(true),
             "classic_navigation_bar" to JsonPrimitive(false),
+            "dark_oled" to JsonPrimitive(false),
             "bypass_ru_traffic" to JsonPrimitive(false),
             "bypass_cn_traffic" to JsonPrimitive(false),
             "block_ads" to JsonPrimitive(false),
@@ -48,16 +49,14 @@ object SettingsTransfer {
                 values[key.name] = when (value) {
                     is Boolean -> JsonPrimitive(value)
                     is Int -> JsonPrimitive(value)
-                    else -> JsonPrimitive(
-                        if (key.name == "theme_mode") AppThemeMode.fromStored(value.toString()).name else value.toString()
-                    )
+                    else -> JsonPrimitive(value.toString())
                 }
             }
         }
         return buildJsonObject {
             put("format", "veyro-settings")
             put("version", 1)
-            put("settings", JsonObject(values))
+            put("settings", normalizeThemes(JsonObject(values), preserveExplicitOled = prefs.asMap().keys.any { it.name == "dark_oled" }))
         }.toString()
     }
 
@@ -67,11 +66,7 @@ object SettingsTransfer {
         require(root["format"]?.jsonPrimitive?.content == "veyro-settings" && root["version"]?.jsonPrimitive?.intOrNull == 1) {
             "Неподдерживаемый файл настроек"
         }
-        val values = JsonObject(root.getValue("settings").jsonObject.mapValues { (key, value) ->
-            if (key == "theme_mode" && value is JsonPrimitive && value.isString &&
-                value.content in setOf("TERMINAL", "TERMINAL_OLED")
-            ) JsonPrimitive(AppThemeMode.fromStored(value.content).name) else value
-        })
+        val values = normalizeThemes(root.getValue("settings").jsonObject)
         require(values.size in 1..24) { "Файл настроек пуст или повреждён" }
         values.forEach { (key, element) ->
             val value = element as? JsonPrimitive ?: error("Неверное значение настройки")
@@ -84,6 +79,19 @@ object SettingsTransfer {
             }) { "Недопустимая настройка: ${key.take(40)}" }
         }
         return values
+    }
+
+    private fun normalizeThemes(values: JsonObject, preserveExplicitOled: Boolean = "dark_oled" in values): JsonObject {
+        val theme = values["theme_mode"] as? JsonPrimitive ?: return values
+        if (!theme.isString) return values
+        return when (theme.content) {
+            "AMOLED" -> JsonObject(values.toMutableMap().apply {
+                put("theme_mode", JsonPrimitive(AppThemeMode.DARK.name))
+                if (!preserveExplicitOled) put("dark_oled", JsonPrimitive(true))
+            })
+            "TERMINAL_OLED" -> JsonObject(values + ("theme_mode" to JsonPrimitive(AppThemeMode.TERMINAL.name)))
+            else -> values
+        }
     }
 
     fun apply(target: MutablePreferences, values: JsonObject) {

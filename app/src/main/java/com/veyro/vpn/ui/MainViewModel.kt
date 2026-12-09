@@ -834,6 +834,10 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch { repository.setLanguage(language) }
     }
 
+    fun setDarkOled(enabled: Boolean) {
+        viewModelScope.launch { repository.setDarkOled(enabled) }
+    }
+
     fun setThemeMode(mode: AppThemeMode) {
         viewModelScope.launch { repository.setThemeMode(mode) }
     }
